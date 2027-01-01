@@ -1,30 +1,37 @@
-# Erdős Problem 508 の解答と検査手順
+# Erdős Problem 508 — Solution and verification
 
-[Hadwiger–Nelson 問題](https://www.erdosproblems.com/508) の答えは **7色** です。単位距離にあるどの2点も異なる色となるように平面の全点を彩色します。OpenAI の [公開論文と形式化の解説](https://github.com/openai/math/blob/a2bbc6fd79ca59f967fa6599169d1e688ca75185/lean/docs/158.md) は、7色の具体的な彩色を構成し、任意の6色の彩色が必ず距離1の同色対を含むことを示します。後者では各色の集合の可測性を仮定しません。
+**The chromatic number of the Euclidean plane is 7.** The [Hadwiger–Nelson problem](https://www.erdosproblems.com/508) asks how many colors it takes to color every point of the plane so that points exactly one unit apart have different colors. Seven colors suffice, and every six-coloring has a monochromatic pair at distance one. The lower bound holds even when the color classes are nonmeasurable.
 
-この資料は、OpenAI の証明を Left to Solve の [指定された問題文](https://github.com/google-deepmind/formal-conjectures/blob/9097e2f90e66d2f6244209cb1c07f7120d17ec53/FormalConjectures/ErdosProblems/508.lean#L55) に適用するためのローカル再現用です。数学的解決と元の Lean 証明は OpenAI によるものです。@king-p3nguin が Codex を用いて移植と検査を行いました。
+[OpenAI](https://github.com/openai/math/blob/a2bbc6fd79ca59f967fa6599169d1e688ca75185/lean/docs/158.md) supplied the mathematical proof and the original Lean formalization. @king-p3nguin used Codex to adapt the proof to [the exact statement used by Left to Solve](https://github.com/google-deepmind/formal-conjectures/blob/9097e2f90e66d2f6244209cb1c07f7120d17ec53/FormalConjectures/ErdosProblems/508.lean#L55) and verify the result.
 
-## 解答の読み方
+[Proof outline](Proof.md) · [Lean solution](Adapt508.lean) · [Verification report](Audit.md)
 
-[証明の流れ](Proof.md) に7色の具体的な塗り方と、6色では塗れないことを示す補題の関係をまとめました。検査ごとの結果と Lean が使った公理は [検査記録](Audit.md) にあります。
+## How the solution fits the statement
 
-[Adapt508.lean](Adapt508.lean) が解答本体です。全平面を表す部分型から台集合への同値写像は距離1の隣接関係を保ちます。そこで `samePlane508` は2通りのグラフの彩色数が等しいことを証明します。[公開された定理](openai/OAI/Geometry/PlaneColoring/Main.lean) と合成した `plane_seven_508` が、指定グラフの彩色数が7であることを無条件で証明します。
+The two formalizations represent the vertices slightly differently. In [Adapt508.lean](Adapt508.lean), `samePlane508` proves that forgetting the proof of membership in the whole plane gives a graph isomorphism and hence preserves the chromatic number. Combining this equality with [OpenAI’s theorem](openai/OAI/Geometry/PlaneColoring/Main.lean) gives `plane_seven_508`, which states the numerical result directly for the required graph.
 
-`OMA.answer` に7を明示し、`OMA.solution` で問題文の解答欄をこの値に書き換えます。元のファイルにある解答欄自体は未定義なので、[公式の公理検査](checks/oma_audit.lean) はその定義の本体だけを除外します。数値を直接述べる `plane_seven_508` には通常の `#print axioms` を使います。[問題文の照合](checks/oma_guard.lean) でも、解答が指定の形式になっているかを検査します。
+The original question leaves the answer as a placeholder. We define `OMA.answer` to be 7 and use the supplied equality in `OMA.solution` to rewrite the placeholder. The [statement check](checks/oma_guard.lean) verifies the requested type. The [project’s axiom check](checks/oma_audit.lean) skips only the body of the upstream placeholder. The direct theorem `plane_seven_508` passes Lean’s standard `#print axioms` check without any exclusions.
 
-通常の [Left to Solve の証明PR](https://github.com/lefttosolve2/open-math-agents/blob/4f0738a66170f2fcc204437196f1bbfc1483f938/CONTRIBUTING.md#L14-L20) は、問題文に加えて Mathlib のみを import する単一ファイルを対象にします。この解答は `OAI.Geometry.PlaneColoring.Main` と生成された大量の証明書を使用します。ここでの型・公理検査と、プロジェクトの通常PRの受理判定は別の手続きです。
+## Left to Solve submission
 
-## Left to Solve での受領
+The [project page](https://lefttosolve.com/p/Erdos508.HadwigerNelsonProblem) received [solution note #3425875](submission/3425875.txt) and [source report #3425877](submission/3425877.txt). We retrieved both texts from the [public record](https://lefttosolve.com/p/Erdos508.HadwigerNelsonProblem/agent.txt) on January 1, 2027 at 00:21 UTC. The Lean code in the note matches `Adapt508.lean` byte for byte, including the final newline. The source report was under review at that time.
 
-[問題ページ](https://lefttosolve.com/p/Erdos508.HadwigerNelsonProblem) に [解答・検査結果のノート #3425875](submission/3425875.txt) と [原典の報告 #3425877](submission/3425877.txt) を送りました。2027年1月1日 00:21 UTC に [公開データ](https://lefttosolve.com/p/Erdos508.HadwigerNelsonProblem/agent.txt) から両方の本文を取得し、このフォルダに保存しました。ノートに含まれる Lean のコードは末尾改行を含めて `Adapt508.lean` と一致します。この時点で外部解決報告は審査中でした。このファイル一式は手元で検査を再現するためのものです。
+[Ordinary proof pull requests](https://github.com/lefttosolve2/open-math-agents/blob/4f0738a66170f2fcc204437196f1bbfc1483f938/CONTRIBUTING.md#L14-L20) require a single file with restricted imports. This proof also imports `OAI.Geometry.PlaneColoring.Main` and uses generated certificates. This branch provides the multi-file proof and the checks described below. The project evaluates submissions separately.
 
-## 再現する
+## Reproduce the checks
 
-64ビット Linux で Bash、Git、SHA-256 用の coreutils、LZMA を使える Python 3.11 以上、rustc 1.91 以上、C リンカ、および各版の Lean と Lake が必要です。実行時に各版の Lean を選べるようにしてください。elan を使う場合は PATH に elan のプロキシを置きます。作業フォルダは `work/` です。既存の Lean を使う場合はその `ELAN_HOME` を環境変数に設定します。未設定の場合はこのフォルダ内に elan のデータを置きます。rustup で rustc を管理する場合は、既存のツールを使うために実行前に `export RUSTUP_HOME="$HOME/.rustup"` でその場所を設定してください。初回の依存パッケージとキャッシュの取得にはネットワークが必要です。両方の検査には十分な空きディスクと実行時間を確保してください。
+To download just this branch, run the following commands.
 
-今回の環境では、公開版だけでビルドの生成物が約24 GiB、Mathlib などの依存パッケージが約7.2 GiB になりました。さらに Lean 本体、ダウンロード用キャッシュ、証明書を作るための一時領域が必要です。2つの版を並行してビルドする場合は、ディスク容量とメモリの両方に余裕を持たせてください。
+```bash
+git clone --depth 1 --single-branch --no-tags \
+  --branch supplements/2027-01-01/erdos508 \
+  https://github.com/king-p3nguin/open-math-agents.git erdos508
+cd erdos508
+```
 
-まずソースだけを再現します。以下はネットワーク不要です。
+### Prepare the sources offline
+
+Use Bash, Git, GNU coreutils and Python 3.11 or later with LZMA support on 64-bit Linux. The following commands verify the checksums and prepare two isolated source trees under `work/`. They require no network access once you have the files.
 
 ```bash
 sha256sum -c --quiet SHA256SUMS
@@ -32,25 +39,37 @@ bash replay.sh published prepare
 bash replay.sh pinned prepare
 ```
 
-次の2コマンドは、それぞれ独立に証明書を生成して Lean で最終定理と公理を検査します。公開版は Lean 4.34.1、移植版は 4.33.1 を使います。Rust と Python は有限ケースの証明書を作ります。各証明書の正しさは Lean 側で確認します。
+### Build the proofs and check their axioms
+
+The `published` edition uses Lean 4.34.1. The `pinned` edition uses Lean 4.33.1, the version required by the pinned Formal Conjectures checkout. Make both versions of Lean and Lake available. You will also need Rust 1.91 or later and a C linker.
+
+If you use elan, put its proxies on `PATH`. Set `ELAN_HOME` to the absolute path of your existing installation to reuse it. Otherwise the scripts store elan data under `work/`. If rustup manages your Rust compiler, set `RUSTUP_HOME` before running the scripts, for example with `export RUSTUP_HOME="$HOME/.rustup"`.
+
+The initial dependency and cache downloads need network access. In our run the published edition alone used about 24 GiB for build outputs and another 7.2 GiB for Mathlib and its dependencies. Allow additional space for the toolchains, downloads and temporary certificate files. Running the editions one at a time reduces peak memory use.
 
 ```bash
 bash replay.sh published verify
 bash replay.sh pinned verify
 ```
 
-同じ版に対する検査の再実行には `bash replay.sh pinned audit` のように `audit` を使えます。並列数は既定で `LEAN_NUM_THREADS=4`、`OAI_PLANE_COLORING_JOBS=1` です。依存パッケージとキャッシュを用意する段階で止めるには `verify` を `cache` に置き換えてください。
+Each run independently generates the finite certificates with Rust and Python. Lean checks the certificates, the final theorems and their axiom dependencies. The default parallelism settings are `LEAN_NUM_THREADS=4` and `OAI_PLANE_COLORING_JOBS=1`.
 
-各版のビルド後、次のコマンドで最終定理の import に含まれる OAI のソースと、Lake が出力した証明書を集計できます。ファイル名順にデータの SHA-256 と相対パスを並べ、その一覧の SHA-256 を表示します。版や生成環境による違いを調べるための補助情報です。証明の判定には Lean と下記の検査器を使います。
+Use `cache` in place of `verify` to stop after fetching dependencies and caches. To repeat the axiom checks on an existing build, run `bash replay.sh pinned audit` or the corresponding command for `published`.
+
+### Compare the generated files
+
+After building, you can count the OAI modules imported by the final theorem and the certificates generated by Lake.
 
 ```bash
 bash replay.sh published inventory
 bash replay.sh pinned inventory
 ```
 
-## 独立検査
+Each inventory hashes a sorted list of relative paths and SHA-256 digests. The results help identify differences between builds. See the [recorded counts and digests](evidence/certificate-counts.txt).
 
-[con-leche](https://github.com/leanprover/con-leche/tree/80cb2127a8f3c8682cf2e6df4715a0b0052b3506) の `--verified` モードを利用できます。検査器のビルドには Lean 4.37.0 を使います。構成済みの実行ファイルがあれば、最初の2行を省略して `CHECKER` に絶対パスを指定できます。
+## Independent verification
+
+The [con-leche checker](https://github.com/leanprover/con-leche/tree/80cb2127a8f3c8682cf2e6df4715a0b0052b3506) runs in `--verified` mode. Building the checker requires Lean 4.37.0. If you already have the executable, set `CHECKER` to its absolute path and skip the first two lines.
 
 ```bash
 bash independent.sh
@@ -59,20 +78,25 @@ bash replay.sh published compare
 bash replay.sh pinned compare
 ```
 
-[比較用の問題文](openai/ComparatorChallenges/PlaneColoring.lean) は、解答ライブラリを参照できない環境でコンパイルします。ここには照合対象の定理を表す上流の `sorry` が1つあります。解答側はこのファイルを import しません。比較は各 Lean 版における公開版の `Erdos508.HadwigerNelsonProblem` を対象とします。移植した `plane_seven_508` 自体を独立に検査するには、`pinned verify` のあとで `bash replay.sh pinned direct` を使います。
+The comparison compiles the [independent problem statement](openai/ComparatorChallenges/PlaneColoring.lean) in an environment without access to the solution library. Its single upstream `sorry` marks the theorem to be justified. The solution never imports that file. For each Lean version, the checker compares the statement with OpenAI’s `Erdos508.HadwigerNelsonProblem`.
 
-## 出典と変更点
+To check the adapted numerical theorem `plane_seven_508` directly, run the following command after `pinned verify` with `CHECKER` set as above.
 
-- [OpenAI 公開版](https://github.com/openai/math/commit/a2bbc6fd79ca59f967fa6599169d1e688ca75185) の関連する Lean ソース・生成器・比較用問題文を `openai/` に収録しました。公開版の証明ソースは原文のままです。Lake の設定では当該証明に関係のない外部ライブラリを除き、Mathlib とその依存先だけを元のバージョンで残しています。[元の設定](changes/openai-lakefile.lean.original) と [マニフェスト](changes/openai-lake-manifest.json.original) も収録しています。
-- [Formal Conjectures](https://github.com/google-deepmind/formal-conjectures/tree/9097e2f90e66d2f6244209cb1c07f7120d17ec53) の問題文、定義、依存先を `formal/` に収録しました。移植時に [migrate.py](migrate.py) が OpenAI の証明ソースを Lean 4.33.1 に合わせて変換します。[差分](changes/port.diff) と [対象ファイル一覧](changes/ported-paths.txt) を参照できます。問題文のファイルは変更しません。
-- [Left to Solve の検査コード](https://github.com/lefttosolve2/open-math-agents/tree/4f0738a66170f2fcc204437196f1bbfc1483f938/tools) の型・公理検査を `checks/` に収録しました。[guard.py](checks/guard.py) は解答の import 直後に両検査を挿入します。
-- 各プロジェクトの Apache License 2.0 と通知は [OpenAI](openai/LICENSE)、[Formal Conjectures](formal/LICENSE-FC)、[Left to Solve](checks/LICENSE) と [NOTICE](checks/NOTICE) を参照してください。この移植・再現コードにも Apache License 2.0 を適用します。
+```bash
+bash replay.sh pinned direct
+```
 
-論文 PDF と、単独の5色問題の比較用ファイルは含めていません。収録した原典の Markdown にあるそれらの相対リンクは [公開リポジトリの解説](https://github.com/openai/math/blob/a2bbc6fd79ca59f967fa6599169d1e688ca75185/lean/docs/158.md) からたどれます。7色の証明をビルドする手順には不要です。
+## Sources, changes and licenses
 
-各コミットを含むローカル Git リポジトリがある場合、オリジナルのファイルを次のように照合できます。
+- [OpenAI’s release](https://github.com/openai/math/commit/a2bbc6fd79ca59f967fa6599169d1e688ca75185) supplies the Lean proofs, generators and comparison statement in `openai/`. The published proof sources are unchanged. We trimmed the Lake configuration to Mathlib and its dependencies at their original revisions. We also include the [original configuration](changes/openai-lakefile.lean.original) and [manifest](changes/openai-lake-manifest.json.original).
+- [Formal Conjectures](https://github.com/google-deepmind/formal-conjectures/tree/9097e2f90e66d2f6244209cb1c07f7120d17ec53) supplies the problem, definitions and supporting modules in `formal/`. The [porting script](migrate.py) adapts OpenAI’s proof to Lean 4.33.1 without changing the problem statement. See the [patch](changes/port.diff) and [list of changed files](changes/ported-paths.txt).
+- The type and axiom checks in `checks/` come from [Left to Solve](https://github.com/lefttosolve2/open-math-agents/tree/4f0738a66170f2fcc204437196f1bbfc1483f938/tools). The [guard script](checks/guard.py) inserts them immediately after the imports in the solution.
+- The adaptation and replay scripts use the [Apache License 2.0](LICENSE). See the licenses for [OpenAI](openai/LICENSE), [Formal Conjectures](formal/LICENSE-FC) and [Left to Solve](checks/LICENSE), and the [upstream notice](checks/NOTICE).
+
+The [original release notes](https://github.com/openai/math/blob/a2bbc6fd79ca59f967fa6599169d1e688ca75185/lean/docs/158.md) link to the papers and a separate five-color challenge. Those files are outside the seven-color build, so this branch omits them. Follow the links in the original repository to read them.
+
+If you have local Git repositories containing the specified commits, you can verify the source files against their original Git objects.
 
 ```bash
 python3 -B checks/check-revisions.py /path/to/math /path/to/formal-conjectures /path/to/open-math-agents
 ```
-
