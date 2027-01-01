@@ -1,0 +1,6 @@
+'OAI.Geometry.PlaneColoring.not_properColoring_six' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OAI.Geometry.PlaneColoring.chromaticNumber_unitDistanceGraph' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Erdos508.HadwigerNelsonProblem.answer' depends on axioms: [propext]
+'Erdos508.HadwigerNelsonProblem' depends on axioms: [propext, Classical.choice, Quot.sound]

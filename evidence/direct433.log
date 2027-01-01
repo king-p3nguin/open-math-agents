@@ -1,0 +1,7 @@
+Target: plane_seven_508 (Adapt508, Lean 4.33.1)
+con-leche: reading Adapt508
+con-leche: checking: 279709 declarations on 8 workers t=76.3s
+con-leche: check done: 279709 declarations t=1049.8s (check 974.0s)
+con-leche: done: parse 75.8s, check 974.0s, 8 workers t=1049.8s
+con-leche: stats: peak RSS 32.57 GiB
+con-leche: accepted 279709 declarations (--verified)

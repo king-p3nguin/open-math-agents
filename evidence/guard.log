@@ -1,0 +1,9 @@
+OMA guard: ok
+'OAI.Geometry.PlaneColoring.not_properColoring_six' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OAI.Geometry.PlaneColoring.chromaticNumber_unitDistanceGraph' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'samePlane508' depends on axioms: [propext, Classical.choice, Quot.sound]
+'plane_seven_508' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OMA.answer' depends on axioms: [propext]
+'OMA.solution' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,11 @@
+Published edition (4.34.1)
+OAI import closure 1085
+OAI checked in files 796 bytes 4922283 sha256 27b9c4fec1e4403d7fc99b0e32c5dd900d6e61364e6a40a8a2f42b9c8b772e6a
+OAI generated files 289 bytes 130289 sha256 f2e1b3eb85ae16c0a001f8cf4075a5d430df0019b869ccbebe9cd5324114758b
+Lake certificate outputs files 385 bytes 4773285524 sha256 d815343e6ad044b739e9e39bf05146bf09c3c097e6d26d4ff7bc462209efecdb
+
+Pinned edition (4.33.1)
+OAI import closure 1085
+OAI checked in files 796 bytes 4922160 sha256 52f1c516f32e1282c830e76615f4a8c5df63e97ce1e0cd75d8d429ce37e5a490
+OAI generated files 289 bytes 130289 sha256 f2e1b3eb85ae16c0a001f8cf4075a5d430df0019b869ccbebe9cd5324114758b
+Lake certificate outputs files 385 bytes 4773285524 sha256 d815343e6ad044b739e9e39bf05146bf09c3c097e6d26d4ff7bc462209efecdb

@@ -1,0 +1,13 @@
+Target: Erdos508.HadwigerNelsonProblem (PlaneColoring challenge, Lean 4.34.1)
+con-leche: reading ComparatorChallenges.PlaneColoring
+con-leche: reading OAI.Geometry.PlaneColoring.Erdos508
+con-leche: checking: 279979 declarations on 5 workers t=118.6s
+con-leche: check done: 279979 declarations t=1599.2s (check 1481.1s)
+con-leche: done: parse 118.0s, check 1481.1s, 5 workers t=1599.2s
+con-leche: stats: peak RSS 28.90 GiB
+con-leche: checking: 17280 declarations on 5 workers t=1603.0s
+con-leche: check done: 17280 declarations t=1605.2s (check 2.8s)
+con-leche: done: parse 1602.4s, check 2.8s, 5 workers t=1605.2s
+con-leche: stats: peak RSS 28.90 GiB
+con-leche: accepted 17279 declarations, 1 axioms justified by the solution OAI.Geometry.PlaneColoring.Erdos508 (279979 declarations accepted) (--verified)
+con-leche: theorem Erdos508.HadwigerNelsonProblem justified by the solution

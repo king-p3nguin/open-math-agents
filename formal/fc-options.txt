@@ -1,0 +1,11 @@
+
+lean_lib FormalConjecturesForMathlib where
+  leanOptions := #[⟨`pp.unicode.fun, true⟩, ⟨`relaxedAutoImplicit, false⟩]
+lean_lib FormalConjecturesUtil where
+  globs := #[`FormalConjecturesUtil.*]
+  leanOptions := #[⟨`pp.unicode.fun, true⟩, ⟨`relaxedAutoImplicit, false⟩]
+lean_lib FormalConjectures where
+  globs := #[`FormalConjectures.+]
+  leanOptions := #[⟨`pp.unicode.fun, true⟩, ⟨`relaxedAutoImplicit, false⟩]
+lean_lib Adapt508
+lean_lib Audit508

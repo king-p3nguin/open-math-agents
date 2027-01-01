@@ -1,0 +1,3023 @@
+--- a/OAI/Analysis/CircleDomains/Probability/CompactProbabilityBorel.lean
++++ b/OAI/Analysis/CircleDomains/Probability/CompactProbabilityBorel.lean
+@@ -43,7 +43,7 @@
+       (fun n => congrFun heq n)
+   have he : IsClosedEmbedding e := hec.isClosedEmbedding hei
+   have hem : Measurable e := by
+-    apply Measurable.of_eval
++    apply measurable_pi_iff.mpr
+     intro n
+     exact (Measure.measurable_lintegral ((ENNReal.continuous_coe.comp (b n).continuous).measurable)).ennreal_toNNReal.comp
+       measurable_subtype_coe
+--- a/OAI/Analysis/CircleDomains/Probability/PolishProbabilityProof.lean
++++ b/OAI/Analysis/CircleDomains/Probability/PolishProbabilityProof.lean
+@@ -30,12 +30,12 @@
+     have hfm : MeasurableEmbedding f := hf.continuous.measurableEmbedding hf.injective
+     let : BorelSpace (ProbabilityMeasure (ℕ → unitInterval)) := compact_probability_borel _
+     let : PolishSpace (ProbabilityMeasure (ℕ → unitInterval)) := compact_probability_polish _
+-    have hF : IsEmbedding (fun μ : ProbabilityMeasure X => μ.map f) :=
++    have hF : IsEmbedding (fun μ : ProbabilityMeasure X => μ.map hf.continuous.aemeasurable) :=
+       isEmbedding_probability_map hf hfm
+-    have hr : IsGδ (range (fun μ : ProbabilityMeasure X => μ.map f)) := by
++    have hr : IsGδ (range (fun μ : ProbabilityMeasure X => μ.map hf.continuous.aemeasurable)) := by
+       rw [range_probability_map hfm]
+       exact isGDelta_supported_probabilities (isGDelta_range_embedding hf)
+-    let : PolishSpace (range (fun μ : ProbabilityMeasure X => μ.map f)) :=
++    let : PolishSpace (range (fun μ : ProbabilityMeasure X => μ.map hf.continuous.aemeasurable)) :=
+       polishSpace_of_isGDelta hr
+     have hp : PolishSpace (ProbabilityMeasure X) := hF.toHomeomorph.isClosedEmbedding.polishSpace
+     refine ⟨hp, ?_⟩
+--- a/OAI/Analysis/CircleDomains/Probability/ProbabilityMeasureEmbedding.lean
++++ b/OAI/Analysis/CircleDomains/Probability/ProbabilityMeasureEmbedding.lean
+@@ -14,12 +14,12 @@
+ 
+ lemma measurable_probability_map {A B : Type*} [MeasurableSpace A] [MeasurableSpace B]
+     {f : A → B} (hf : Measurable f) :
+-    Measurable (fun μ : ProbabilityMeasure A => μ.map f) := by
++    Measurable (fun μ : ProbabilityMeasure A => μ.map hf.aemeasurable) := by
+   exact ((Measure.measurable_map f hf).comp measurable_subtype_coe).subtype_mk
+ 
+ lemma probability_map_leftInverse {A B : Type*} [MeasurableSpace A] [MeasurableSpace B]
+     {f : A → B} {g : B → A} (hf : Measurable f) (hg : Measurable g) (h : LeftInverse g f) :
+-    LeftInverse (fun ν : ProbabilityMeasure B => ν.map g) (fun μ : ProbabilityMeasure A => μ.map f) := by
++    LeftInverse (fun ν : ProbabilityMeasure B => ν.map hg.aemeasurable) (fun μ : ProbabilityMeasure A => μ.map hf.aemeasurable) := by
+   intro μ
+   apply ProbabilityMeasure.toMeasure_injective
+   change ((μ : Measure A).map f).map g = (μ : Measure A)
+@@ -29,7 +29,7 @@
+ 
+ lemma range_probability_map {A B : Type*} [MeasurableSpace A] [MeasurableSpace B]
+     [Nonempty A] {f : A → B} (hf : MeasurableEmbedding f) :
+-    range (fun μ : ProbabilityMeasure A => μ.map f) =
++    range (fun μ : ProbabilityMeasure A => μ.map hf.measurable.aemeasurable) =
+       {ν : ProbabilityMeasure B | (ν : Measure B) (range f)ᶜ = 0} := by
+   ext ν
+   constructor
+@@ -38,7 +38,7 @@
+     rw [Measure.map_apply hf.measurable hf.measurableSet_range.compl]
+     simp only [preimage_compl, preimage_range, compl_univ, measure_empty]
+   · intro hν
+-    refine ⟨ν.map hf.invFun, ?_⟩
++    refine ⟨ν.map hf.measurable_invFun.aemeasurable, ?_⟩
+     apply ProbabilityMeasure.toMeasure_injective
+     change ((ν : Measure B).map hf.invFun).map f = (ν : Measure B)
+     rw [Measure.map_map hf.measurable hf.measurable_invFun]
+@@ -54,7 +54,7 @@
+ lemma measurableEmbedding_probability_map {A B : Type*}
+     [MeasurableSpace A] [MeasurableSpace B] [Nonempty A]
+     {f : A → B} (hf : MeasurableEmbedding f) :
+-    MeasurableEmbedding (fun μ : ProbabilityMeasure A => μ.map f) := by
++    MeasurableEmbedding (fun μ : ProbabilityMeasure A => μ.map hf.measurable.aemeasurable) := by
+   apply MeasurableEmbedding.of_measurable_inverse (measurable_probability_map hf.measurable)
+   · rw [range_probability_map hf]
+     exact ((Measure.measurable_coe hf.measurableSet_range.compl).comp measurable_subtype_coe)
+--- a/OAI/Analysis/CircleDomains/Probability/ProbabilityTopologicalEmbedding.lean
++++ b/OAI/Analysis/CircleDomains/Probability/ProbabilityTopologicalEmbedding.lean
+@@ -19,8 +19,8 @@
+     [TopologicalSpace B] [MeasurableSpace B] [BorelSpace B]
+     [MetrizableSpace B] [FirstCountableTopology (ProbabilityMeasure B)]
+     {f : A → B} (hf : IsEmbedding f) (hfm : MeasurableEmbedding f) :
+-    IsEmbedding (fun μ : ProbabilityMeasure A => μ.map f) := by
+-  let F : ProbabilityMeasure A → ProbabilityMeasure B := fun μ => μ.map f
++    IsEmbedding (fun μ : ProbabilityMeasure A => μ.map hf.continuous.aemeasurable) := by
++  let F : ProbabilityMeasure A → ProbabilityMeasure B := fun μ => μ.map hf.continuous.aemeasurable
+   have hFc : Continuous F := ProbabilityMeasure.continuous_map hf.continuous
+   apply IsEmbedding.mk' F
+   · intro μ ν h
+--- a/OAI/Analysis/PlaneSpectrum/Basic.lean
++++ b/OAI/Analysis/PlaneSpectrum/Basic.lean
+@@ -412,13 +412,11 @@
+     · apply (isAlgebraic_algebraMap_iff (R := ℚ) (S := ℝ) (A := ℂ)
+         Complex.ofReal_injective).mp
+       have h := (hz.add hc).mul hhalf
+-      convert h using 1
+-      first | rfl | (apply Complex.ext <;> simp; ring)
++      convert h using 1 <;> first | rfl | (apply Complex.ext <;> simp <;> ring)
+     · apply (isAlgebraic_algebraMap_iff (R := ℚ) (S := ℝ) (A := ℂ)
+         Complex.ofReal_injective).mp
+       have h := ((hz.sub hc).mul hhalf).mul hi.inv
+-      convert h using 1
+-      first | rfl | (apply Complex.ext <;> simp; ring)
++      convert h using 1 <;> first | rfl | (apply Complex.ext <;> simp <;> ring)
+   · rintro ⟨hr, hi'⟩
+     have hr' : IsAlgebraic ℚ (z.re : ℂ) := hr.algebraMap
+     have hi'' : IsAlgebraic ℚ (z.im : ℂ) := hi'.algebraMap
+--- a/OAI/Analysis/PlaneSpectrum/ConditionalSpectrum.lean
++++ b/OAI/Analysis/PlaneSpectrum/ConditionalSpectrum.lean
+@@ -131,10 +131,10 @@
+     rw [hs]; exact isAlgebraic_one.sub (hrAlg.pow 2))
+   have huAlg : IsAlgebraic ℚ ((r : ℂ) + Complex.I * s) :=
+     (hrAlg.algebraMap (A := ℂ)).add
+-      ((isAlgebraic_iff_isIntegral.mpr (Complex.isIntegral_I ℚ)).mul (hsAlg.algebraMap (A := ℂ)))
++      ((show IsAlgebraic ℚ Complex.I from mem_algebraicClosure_iff.mp imagUnit.property).mul (hsAlg.algebraMap (A := ℂ)))
+   have hvAlg : IsAlgebraic ℚ ((r : ℂ) - Complex.I * s) :=
+     (hrAlg.algebraMap (A := ℂ)).sub
+-      ((isAlgebraic_iff_isIntegral.mpr (Complex.isIntegral_I ℚ)).mul (hsAlg.algebraMap (A := ℂ)))
++      ((show IsAlgebraic ℚ Complex.I from mem_algebraicClosure_iff.mp imagUnit.property).mul (hsAlg.algebraMap (A := ℂ)))
+   have huNorm : ‖(r : ℂ)+Complex.I*s‖ = 1 := by
+     rw [← sq_eq_sq₀ (norm_nonneg _) zero_le_one]
+     rw [← Complex.normSq_eq_norm_sq]
+--- a/OAI/Analysis/PlaneSpectrum/Energy.lean
++++ b/OAI/Analysis/PlaneSpectrum/Energy.lean
+@@ -287,14 +287,14 @@
+   have : VAddInvariantMeasure G Y (μ.map q) := ⟨fun g s hs => (hp g).measure_preimage hs.nullMeasurableSet⟩
+   constructor
+   intro s hs hinv
+-  have hc : EventuallyEmptyOrUniv (q ⁻¹' s) (ae μ) := by
++  have hc : EventuallyConst (q ⁻¹' s) (ae μ) := by
+     apply ErgodicVAdd.aeconst_of_forall_preimage_vadd_ae_eq (G := G) (hs.preimage hq)
+     intro g
+     filter_upwards [ae_of_ae_map hq.aemeasurable (hinv g), hqcov g] with x hx he
+     change (q (g +ᵥ x) ∈ s) = (q x ∈ s)
+     rw [he]
+     exact hx
+-  rw [eventuallyEmptyOrUniv_iff] at hc ⊢
++  rw [eventuallyConst_set] at hc ⊢
+   rcases hc with hc | hc
+   · exact Or.inl ((ae_map_iff hq.aemeasurable hs).mpr hc)
+   · exact Or.inr ((ae_map_iff hq.aemeasurable hs.compl).mpr hc)
+--- a/OAI/Analysis/PlaneSpectrum/Ergodicity.lean
++++ b/OAI/Analysis/PlaneSpectrum/Ergodicity.lean
+@@ -267,7 +267,7 @@
+     rcases mul_eq_zero.mp hh with h | h
+     · exact Or.inl h
+     · exact Or.inr (by linarith)
+-  rw [eventuallyEmptyOrUniv_iff]
++  rw [eventuallyConst_set]
+   rcases hz with h | h
+   · right
+     rw [ae_iff]
+@@ -293,7 +293,7 @@
+ def code (x : X) : Finset ℕ → ℂ := fun i => InvariantSequence.limit μ M (test X i) x
+ omit [Countable G] [Nonempty X] in
+ lemma code_measurable : Measurable (code μ M) :=
+-  Measurable.of_eval (fun i => InvariantSequence.limit_measurable μ M (test X i))
++  measurable_pi_iff.mpr (fun i => InvariantSequence.limit_measurable μ M (test X i))
+ omit [Countable G] [Nonempty X] in
+ lemma code_fixed (g : G) : (fun x => code μ M (g +ᵥ x)) =ᵐ[μ] code μ M := by
+   have h := (ae_all_iff.mpr (fun i => InvariantSequence.limit_fixed μ M (test X i) g))
+--- a/OAI/Analysis/PlaneSpectrum/FourierTests.lean
++++ b/OAI/Analysis/PlaneSpectrum/FourierTests.lean
+@@ -242,7 +242,7 @@
+ instance differenceLaw_probability (ν : Measure Y) [IsProbabilityMeasure ν]
+     (κ : Kernel Y G) [IsMarkovKernel κ] : IsProbabilityMeasure (differenceLaw ν κ) := by
+   unfold differenceLaw
+-  infer_instance
++  exact Measure.isProbabilityMeasure_map (measurable_fst.div measurable_snd).aemeasurable
+ 
+ variable (χ : G →* Circle)
+ 
+--- a/OAI/Analysis/PlaneSpectrum/Multipliers.lean
++++ b/OAI/Analysis/PlaneSpectrum/Multipliers.lean
+@@ -39,8 +39,7 @@
+     ‖mul h hm hn v‖ = ‖v‖ := by
+   simp only [Lp.norm_def]
+   congr 1
+-  apply eLpNorm_congr_norm_ae (Lp.aestronglyMeasurable (mul h hm hn v))
+-    (Lp.aestronglyMeasurable v)
++  apply eLpNorm_congr_norm_ae
+   filter_upwards [mul_ae h hm hn v] with x hx
+   simp [hx, hn]
+ 
+--- a/OAI/Analysis/PlaneSpectrum/PhaseCollision.lean
++++ b/OAI/Analysis/PlaneSpectrum/PhaseCollision.lean
+@@ -369,7 +369,7 @@
+   filter_upwards [hcov] with x hx
+   intro i hi
+   dsimp [f]
+-  rw [dite_eq_left (hx i hi)]
++  rw [dif_pos (hx i hi)]
+   exact (hx i hi).choose_spec
+ 
+ omit [MeasurableSpace Ω] [Fintype ι] [Fintype κ] [Nonempty ι] [Nonempty κ]
+--- a/OAI/Analysis/PlaneSpectrum/PhaseEncoding.lean
++++ b/OAI/Analysis/PlaneSpectrum/PhaseEncoding.lean
+@@ -119,7 +119,7 @@
+     rw [norm_prod]
+     calc
+       ρ ^ m = ∏ _j : Fin m, ρ := by simp
+-      _ ≤ _ := Finset.prod_le_prod₀ (fun _ _ => hρ.le) (fun j _ => by
++      _ ≤ _ := Finset.prod_le_prod (fun _ _ => hρ.le) (fun j _ => by
+         simpa only [dist_eq_norm] using h j)
+   have hu := eval_difference_bound z w (z i)
+   rw [eval_at_phase, sub_zero] at hu
+@@ -211,7 +211,7 @@
+ theorem measurable_kernelEncoding (β : Kernel Y G) [IsMarkovKernel β]
+     (χ : G → ℂ) (hχ : Measurable χ) (m : ℕ) :
+     Measurable (kernelEncoding β χ m) := by
+-  apply Measurable.of_eval
++  apply measurable_pi_iff.mpr
+   intro i
+   apply measurable_fromPowers
+   intro n
+--- a/OAI/Analysis/PlaneSpectrum/RadialEnergy.lean
++++ b/OAI/Analysis/PlaneSpectrum/RadialEnergy.lean
+@@ -87,6 +87,7 @@
+     (hn : ∀ u : K, ‖((a + kCoeff u^2*b : E) : ℂ)‖ =
+       ‖((l+kCoeff u*h+kCoeff u^2*k : E) : ℂ)‖) :
+     projectedMass μ q a * projectedMass μ q b ≤ projectedMass μ q h := by
++  let : IsProbabilityMeasure (μ.map q) := Measure.isProbabilityMeasure_map hq.aemeasurable
+   let : ErgodicVAdd Rot Y (μ.map q) := factor_ergodic μ q hq (fun g : Rot => hqcov (rotMul g))
+   let M : Amenable.Mean Rot := MovingMean.toMean (fun _ => 0)
+   have he : Family.energy (μ.map q) (Family.conditional μ q
+@@ -390,6 +391,7 @@
+ include hq hqcov in
+ lemma radiusFamily_mean (r : F) (M : Amenable.Mean Rot) :
+     M.map (radiusFamily μ q hq r) = massReal μ q r ^2 := by
++  let : IsProbabilityMeasure (μ.map q) := Measure.isProbabilityMeasure_map hq.aemeasurable
+   have he : radiusFamily μ q hq r = Family.energy (μ.map q) (Family.conditional μ q
+       (Family.orbit (scaleHom (G := Rot) 1) (char (ofF r)) *
+         Family.orbit (scaleHom (G := Rot) (-1)) (char (ofF r)))) := by
+@@ -457,6 +459,7 @@
+     (r : F) (hr : 0 < r) : massReal μ q r = 0 := by
+   by_contra hn
+   obtain ⟨δ,hδ,ε,hε,hε1,hpos⟩ := radial_positive_near_zero μ q hq hqcov r hr hn
++  let : IsProbabilityMeasure (μ.map q) := Measure.isProbabilityMeasure_map hq.aemeasurable
+   let ν := DifferenceFourier.differenceLaw (μ.map q) (condDistrib id q μ)
+   have he (t : F) : lineFourier ν 1 t = (massReal μ q t : ℂ) := by
+     simpa only [ν,massReal,lineFourier_eq,one_mul] using differenceFourier_projectedMass μ q hq (ofF t)
+--- a/OAI/Analysis/PlaneSpectrum/Representations.lean
++++ b/OAI/Analysis/PlaneSpectrum/Representations.lean
+@@ -324,7 +324,7 @@
+     intro a b
+     simpa only [NNReal.coe_one,one_mul,Real.dist_eq,dist_eq_norm,Real.norm_eq_abs,← Complex.sub_re] using Complex.abs_re_le_norm (a-b)
+   change LipschitzWith 1 (fun z : ℂ => ((max 0 (min 1 z.re) : ℝ) : ℂ))
+-  simpa only [one_mul,Function.comp_def] using Complex.isometry_ofReal.lipschitzWith.comp ((hr.const_min 1).const_max 0)
++  simpa only [one_mul,Function.comp_def] using Complex.isometry_ofReal.lipschitz.comp ((hr.const_min 1).const_max 0)
+ @[simp] lemma clamp_zero : clamp 0 = 0 := by simp [clamp]
+ lemma clamp_range (z : ℂ) : (clamp z).im = 0 ∧ 0 ≤ (clamp z).re ∧ (clamp z).re ≤ 1 := by
+   change (0 : ℝ) = 0 ∧ 0 ≤ max 0 (min 1 z.re) ∧ max 0 (min 1 z.re) ≤ 1
+--- a/OAI/Analysis/PlaneSpectrum/SmallArcs.lean
++++ b/OAI/Analysis/PlaneSpectrum/SmallArcs.lean
+@@ -161,7 +161,7 @@
+           (Finset.mem_range.mp hj)
+       _ = _ := by
+         rw [Finset.sum_congr rfl (fun i hi => by
+-          rw [Finset.sum_add_distrib, Finset.sum_ite_eq, ite_eq_left hi])]
++          rw [Finset.sum_add_distrib, Finset.sum_ite_eq, if_pos hi])]
+         simp only [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+         ring
+   · intro i _
+@@ -267,7 +267,7 @@
+     measurableSet_lt measurable_const (measurable_atom_mass _)
+   have he : ∀ᵐ z ∂μ.map p ⊗ₘ condDistrib b p μ,
+       0 < condDistrib b p μ z.1 {z.2} := (Measure.ae_compProd_iff hm).mpr ha
+-  rw [compProd_map_condDistrib hp.aemeasurable hb.aemeasurable] at he
++  rw [compProd_map_condDistrib hb.aemeasurable] at he
+   exact ae_of_ae_map (hp.prodMk hb).aemeasurable he
+ 
+ omit [StandardBorelSpace G] [Nonempty G] in
+--- a/OAI/Analysis/PlaneSpectrum/SpectralMeasure.lean
++++ b/OAI/Analysis/PlaneSpectrum/SpectralMeasure.lean
+@@ -65,7 +65,7 @@
+ namespace EuclideanFiveColor.BoundedMeasurable
+ variable {X : Type*} [MeasurableSpace X] (μ : Measure X) [IsFiniteMeasure μ]
+ def mulLp (f : Func X) (g : Lp ℂ 2 μ) : Lp ℂ 2 μ :=
+-  ((memLp μ f ∞).fun_mul (Lp.memLp g)).toLp (fun point => f point * g point)
++  ((Lp.memLp g).mul' (memLp μ f ∞)).toLp (fun point => f point * g point)
+ lemma mulLp_ae (f : Func X) (g : Lp ℂ 2 μ) :
+     mulLp μ f g =ᵐ[μ] fun x => f x * g x := MemLp.coeFn_toLp _
+ def mulLpLinear (f : Func X) : Lp ℂ 2 μ →ₗ[ℂ] Lp ℂ 2 μ where
+@@ -111,18 +111,16 @@
+   StarSubalgebra.isClosed_topologicalClosure _
+ lemma adjoin_comm : IsMulCommutative (StarAlgebra.adjoin ℂ (Set.range (fun g => (U g : H →L[ℂ] H)))) := by
+   apply StarAlgebra.isMulCommutative_adjoin
+-  · rintro _ ⟨element,rfl⟩
+-    infer_instance
+-  · rintro _ ⟨left,rfl⟩ _ ⟨right,rfl⟩ _
++  · rintro _ ⟨left,rfl⟩ _ ⟨right,rfl⟩
+     change ((U left * U right : unitary _) : H →L[ℂ] H) = ((U right * U left : unitary _) : H →L[ℂ] H)
+     rw [← map_mul,← map_mul,mul_comm]
+-  · rintro _ ⟨left,rfl⟩ _ ⟨right,rfl⟩ _
++  · rintro _ ⟨left,rfl⟩ _ ⟨right,rfl⟩
+     change ((U left * (U right)⁻¹ : unitary _) : H →L[ℂ] H) = (((U right)⁻¹ * U left : unitary _) : H →L[ℂ] H)
+     rw [← map_inv,← map_mul,← map_mul,mul_comm]
+ open scoped IsMulCommutative in
+ instance algebra_commRing : CommRing (algebra U) :=
+   let := adjoin_comm U
+-  inferInstance
++  (StarAlgebra.adjoin ℂ (Set.range (fun g => (U g : H →L[ℂ] H)))).commRingTopologicalClosure mul_comm
+ instance algebra_commCStar : CommCStarAlgebra (algebra U) where
+ 
+ def generator (g : G) : algebra U :=
+--- a/OAI/GeometricTopology/Continuum/Unicoherence.lean
++++ b/OAI/GeometricTopology/Continuum/Unicoherence.lean
+@@ -38,7 +38,7 @@
+   have hp : IsCoveringMap p := AddCircle.isCoveringMap_coe _
+   -- Glue u on s and zero on t, modulo 1.
+   let f := fun z => if z ∈ s then p (u z) else p 0
+-  have hfs : EqOn f (p ∘ u) s := fun _ hz => ite_eq_left hz
++  have hfs : EqOn f (p ∘ u) s := fun _ hz => if_pos hz
+   have hft : EqOn f (fun _ => p 0) t := by
+     intro z hzt
+     by_cases hzs : z ∈ s
+@@ -47,7 +47,7 @@
+       · rw [huA ⟨⟨hzs, hzt⟩, hz⟩]; rfl
+       · rw [huD ⟨⟨hzs, hzt⟩, hz⟩]
+         exact (AddCircle.coe_period _).trans (AddCircle.coe_zero _).symm
+-    · exact ite_eq_right hzs
++    · exact if_neg hzs
+   have hf : Continuous f := by
+     rw [← continuousOn_univ, ← h]
+     exact ContinuousOn.union_of_isClosed
+--- a/OAI/Geometry/DiscreteCurvature.lean
++++ b/OAI/Geometry/DiscreteCurvature.lean
+@@ -93,8 +93,8 @@
+   unfold rad
+   split <;> split <;> first | decide | tauto
+ 
+-lemma Normal.rad_eq (h : Normal x) : rad x = 3 := ite_eq_left h
+-lemma rad_center (h : ¬Normal x) : rad x = 8 := ite_eq_right h
++lemma Normal.rad_eq (h : Normal x) : rad x = 3 := if_pos h
++lemma rad_center (h : ¬Normal x) : rad x = 8 := if_neg h
+ 
+ def l (x : D) : D := r^[9] x
+ 
+@@ -480,11 +480,11 @@
+ def length (a x : D) : ℕ := if h : Reach a x then Nat.find h else 0
+ 
+ lemma shortest (h : Reach a x) : Walk a x (length a x) := by
+-  rw [length, dite_eq_left h]
++  rw [length, dif_pos h]
+   exact Nat.find_spec _
+ 
+ lemma least (p : Walk a x n) : length a x ≤ n := by
+-  rw [length, dite_eq_left (show Reach a x from ⟨_, p⟩)]
++  rw [length, dif_pos (show Reach a x from ⟨_, p⟩)]
+   exact Nat.find_min' _ p
+ 
+ lemma Reach.turn (e : SameVertex x y) (h : Reach a y) : Reach a x := by
+@@ -506,7 +506,7 @@
+     · have b := least (Walk.step (.refl x) (shortest h.across))
+       unfold cost at b
+       omega
+-    · have : length a x = 0 := dite_eq_right h
++    · have : length a x = 0 := dif_neg h
+       omega
+ 
+ lemma climbs (a : D) : (altitude a).Climbs := by
+@@ -514,7 +514,7 @@
+   change -(length a x : ℤ) < 0 at h
+   have hx : Reach a x := by
+     by_contra t
+-    rw [length, dite_eq_right t] at h
++    rw [length, dif_neg t] at h
+     omega
+   have w := shortest hx
+   generalize e : length a x = n at w
+--- a/OAI/Geometry/PlaneColoring/Angular/QuietPadding.lean
++++ b/OAI/Geometry/PlaneColoring/Angular/QuietPadding.lean
+@@ -98,7 +98,7 @@
+   apply Four.ext
+   intro i
+   by_cases hi : w.used (w.key c) i
+-  · rw [Params.stones, Four.get_of, ite_eq_left hi]
++  · rw [Params.stones, Four.get_of, if_pos hi]
+     exact ((pad_iff ..).mp (h.pipe i hi)).2.1 _
+   · simp [Params.stones, Four.get_of, hi]
+ 
+--- a/OAI/Geometry/PlaneColoring/Angular/Setup/Rules.lean
++++ b/OAI/Geometry/PlaneColoring/Angular/Setup/Rules.lean
+@@ -81,7 +81,7 @@
+ 
+ private theorem gap_A (c : w.Config) (b : Ang) (hA : w.useA (w.key c)) :
+     (w.zone (w.key c) (w.read c b)).da = diff (w.ambient c) (w.pinA c) b := by
+-  simp only [w.zone_ok, ite_eq_left hA]
++  simp only [w.zone_ok, if_pos hA]
+ 
+ theorem sym_serial (k : K) (x : A) (dummy : A) :
+     w.Sym k x →
+@@ -104,7 +104,7 @@
+     (col.has = false ∧ w.useA k → r.d = (w.zone k r.x).da) := by
+   rintro ⟨c,a,b,rfl,ha,rfl⟩
+   refine ⟨⟨c,b,rfl,rfl⟩, fun h => ⟨c,a,b,rfl,?_,rfl,rfl⟩, diff_valid .., ?_⟩
+-  · simpa only [Anchor, ite_eq_left h] using ha
++  · simpa only [Anchor, if_pos h] using ha
+   · rintro ⟨h,hA⟩
+     obtain rfl : a = w.pinA c := by simpa [Anchor, h] using ha
+     exact (gap_A w c b hA).symm
+@@ -235,7 +235,7 @@
+   rintro ⟨hi,_,c,a,b,rfl,ha,rfl⟩
+   refine ⟨w.validZone_read .., ?_, ?_⟩
+   · intro h
+-    rw [Anchor, ite_eq_left h] at ha
++    rw [Anchor, if_pos h] at ha
+     rw [← ha]
+     refine ⟨w.compat_read .., fun hd => ?_⟩
+     obtain rfl : b = a := (diff_zero ..).mp hd
+@@ -306,7 +306,7 @@
+     u.Note k col i q z d →
+     (col.has → u.Pair k col.val d q) := by
+   rintro ⟨_,c,a,b,rfl,ha,rfl,rfl,rfl⟩ h
+-  rw [Anchor, ite_eq_left h] at ha
++  rw [Anchor, if_pos h] at ha
+   rw [hid]
+   exact ⟨_, _, _, rfl, ha, rfl, rfl⟩
+ 
+--- a/OAI/Geometry/PlaneColoring/Angular/WitnessConditions.lean
++++ b/OAI/Geometry/PlaneColoring/Angular/WitnessConditions.lean
+@@ -132,10 +132,10 @@
+     exact ⟨_, ⟨h1, h2⟩, h3⟩
+   simp only [hb, ↓reduceIte, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, false_or] at hr ⊢
+   by_cases ho : w.isOpenZone (w.key c) r.z
+-  · rw [ite_eq_left ho]
++  · rw [if_pos ho]
+     obtain ⟨_, h1, h2, h3⟩ := w.exists_openZone _ hr.2 ho a
+     exact ⟨_, ⟨h1, .inr h2⟩, h3⟩
+-  · rw [ite_eq_right ho]
++  · rw [if_neg ho]
+     obtain ⟨_, h⟩ := w.exists_zone _ _ hr.2
+     exact ⟨_, ⟨h, .inl (by simpa using ho)⟩, rfl⟩
+ 
+--- a/OAI/Geometry/PlaneColoring/Atlas/ChargedFaceSystems.lean
++++ b/OAI/Geometry/PlaneColoring/Atlas/ChargedFaceSystems.lean
+@@ -188,4 +188,4 @@
+   apply h
+   rw [sum_congr rfl (show ∀ i ∈ A.sysJunctions S, (∑ l, f (i,l)) = ∑ l, f (j,l)
+       from fun i hi => same i j ((A.mem_sysJunctions.mp hi).trans hj.symm)),
+-    sum_const, nsmul_eq_mul, CharTwo.natCast_eq_ite, ite_eq_left e, zero_mul]
++    sum_const, nsmul_eq_mul, CharTwo.natCast_eq_ite, if_pos e, zero_mul]
+--- a/OAI/Geometry/PlaneColoring/Band/Air/Definitions.lean
++++ b/OAI/Geometry/PlaneColoring/Band/Air/Definitions.lean
+@@ -50,7 +50,7 @@
+ lemma bow_swap (x : Pair) (hv : x.d.valid) : bow x.swap = bow x := by
+   unfold bow
+   by_cases h : ordered x
+-  · rw [ite_eq_left h]
++  · rw [if_pos h]
+     split
+     · rename_i hh
+       rcases x with ⟨p,d,q⟩
+@@ -64,7 +64,7 @@
+       exact congrArg (Pair.mk p · p) tie.1
+     · exact congrArg (Pair.mk x.p · x.q)
+         ((by decide : ∀ d : GapI, d.valid → d.flip.flip = d) _ hv)
+-  · rw [ite_eq_right h, ite_eq_left (ordered_swap _ hv h)]
++  · rw [if_neg h, if_pos (ordered_swap _ hv h)]
+ 
+ /-- Bow computed at corner u after the specified frame change g. -/
+ def here (z : Square) (u : Ix) (g : GI) : Pair :=
+--- a/OAI/Geometry/PlaneColoring/Band/Air/Rules.lean
++++ b/OAI/Geometry/PlaneColoring/Band/Air/Rules.lean
+@@ -82,8 +82,8 @@
+     r.pos (target z u) = tip (r.pos u) (r.dir u false) (r.dir u true) := by
+   rw [target]
+   by_cases h : z.gap u = 0
+-  · rw [ite_eq_left (beq_iff_eq.mpr h), (gap_zero M hu).mp h, tip_self, side, Place.pos_other]
+-  · rw [ite_eq_right (mt beq_iff_eq.mp h), pos_opp, tip_ne]
++  · rw [if_pos (beq_iff_eq.mpr h), (gap_zero M hu).mp h, tip_self, side, Place.pos_other]
++  · rw [if_neg (mt beq_iff_eq.mp h), pos_opp, tip_ne]
+     exact Ne.symm (mt (gap_zero M hu).mpr h)
+ 
+ private lemma across_delta (ht : (z.corner t).reached) :
+@@ -151,7 +151,7 @@
+     · rw [side, Place.pos_other, tip_self, hx]
+   · rename_i hs
+     obtain ⟨rfl,hg⟩ := h.resolve_left (mt beq_iff_eq.mpr hs)
+-    have ht : opp u = target z u := (ite_eq_right (mt beq_iff_eq.mp hg)).symm
++    have ht : opp u = target z u := (if_neg (mt beq_iff_eq.mp hg)).symm
+     rw [here_delta M hu v hx, ht, pos_target M hu, hx]
+     obtain ⟨ho,a,b,he,ht⟩ := bow_read v v.x (r.dir u false) (r.dir u true)
+     exact ⟨ho,a,b,he,ht.symm⟩
+@@ -304,11 +304,11 @@
+ private lemma spot_target {z : Square} {u : Ix} (h : spot z u) :
+     crowned z (target z u) ∧ u ≠ target z u := by
+   by_cases hg : z.gap u = 0
+-  · rw [target, ite_eq_left (beq_iff_eq.mpr hg)]
+-    rw [spot, ite_eq_left (beq_iff_eq.mpr hg)] at h
++  · rw [target, if_pos (beq_iff_eq.mpr hg)]
++    rw [spot, if_pos (beq_iff_eq.mpr hg)] at h
+     exact ⟨h, (by decide : ∀ u, u ≠ side u) u⟩
+-  · rw [target, ite_eq_right (mt beq_iff_eq.mp hg)]
+-    rw [spot, ite_eq_right (mt beq_iff_eq.mp hg)] at h
++  · rw [target, if_neg (mt beq_iff_eq.mp hg)]
++    rw [spot, if_neg (mt beq_iff_eq.mp hg)] at h
+     simp only [face, eligible, Bool.and_eq_true] at h
+     exact ⟨h.1.2.1.1, ne_opp _⟩
+ 
+@@ -327,7 +327,7 @@
+       rintro a' b' ⟨ha',hb',he,ht⟩
+       refine ⟨hb',ha',?_,(tip_swap ..).trans ht⟩
+       rw [v.pair_swap b' a', bow_swap _ (v.valid_gap a' b'), ← he])
+-    ⟨a,b,(v.pipe_on a).mp ha,(v.pipe_on b).mp hb,(ite_eq_left ho).symm,rfl⟩
++    ⟨a,b,(v.pipe_on a).mp ha,(v.pipe_on b).mp hb,(if_pos ho).symm,rfl⟩
+   rw [← here_delta M hu v hx] at hbow
+   have hel := eligible_of M hu (hx.symm ▸ v.crown.mp hc)
+     (hx.symm ▸ ha') (hx.symm ▸ hb')
+--- a/OAI/Geometry/PlaneColoring/Band/Air/Span.lean
++++ b/OAI/Geometry/PlaneColoring/Band/Air/Span.lean
+@@ -49,10 +49,10 @@
+ def tip (x : ℂ) (a b : Ang) : ℂ :=
+   if a = b then x + dir a else x + dir a + dir b
+ 
+-lemma tip_self (x : ℂ) (a : Ang) : tip x a a = x + dir a := ite_eq_left rfl
++lemma tip_self (x : ℂ) (a : Ang) : tip x a a = x + dir a := if_pos rfl
+ 
+ lemma tip_ne {a b : Ang} (x : ℂ) (h : a ≠ b) :
+-    tip x a b = x + dir a + dir b := ite_eq_right h
++    tip x a b = x + dir a + dir b := if_neg h
+ 
+ lemma tip_swap (x : ℂ) (a b : Ang) : tip x a b = tip x b a := by
+   by_cases h : a = b
+--- a/OAI/Geometry/PlaneColoring/Band/NodePressure/Bounds.lean
++++ b/OAI/Geometry/PlaneColoring/Band/NodePressure/Bounds.lean
+@@ -323,14 +323,14 @@
+     simpa [quietPipe] using hh
+   have zero : v.pipe c = quietPipe (v.pipe a) side := by simpa only [shift_zero] using slot 0
+   by_cases h : along (v.gap a b) both
+-  · rw [ite_eq_left h, ite_eq_left h]
++  · rw [if_pos h, if_pos h]
+     obtain ⟨j,hj,hex|hop⟩ := gap_cases _ (v.valid_gap a b)
+     · refine ⟨_, c, shift v.f c j, t, zero, ?_, ?_⟩
+       · rw [hex]
+         exact (diff_exact _ _ _ hj).mpr rfl
+       · rw [slot, ← (diff_exact v.f a b hj).mp hex]
+     · simp [along, hop, isOpen_open] at h
+-  · rw [ite_eq_right h, ite_eq_right h]
++  · rw [if_neg h, if_neg h]
+     refine ⟨_, c, b, t, zero, ?_, rfl⟩
+     change v.gap b c = openGap (cell (v.gap b a) side) at hgap
+     rw [v.gap_swap c b, hgap, v.gap_swap b a]
+--- a/OAI/Geometry/PlaneColoring/BandScene.lean
++++ b/OAI/Geometry/PlaneColoring/BandScene.lean
+@@ -102,13 +102,13 @@
+     if hi : ((A.square sq).corner i).reached then (hs i hi).choose else default
+   have hf (i : Ix) (hi : ((A.square sq).corner i).reached) :
+       P i (f i) ∧ p.docks (m.view i hi) (f i) := by
+-    simp only [f, dite_eq_left hi]
++    simp only [f, dif_pos hi]
+     exact (hs i hi).choose_spec
+   refine ⟨f, ⟨hsq, fun i hi => ?_, fun i hi => ?_⟩, fun i hi => (hf i hi).1⟩
+   · rw [Scene.port_tabulate]
+     exact (hf i hi).2
+   · rw [Scene.port_tabulate]
+-    exact dite_eq_right hi
++    exact dif_neg hi
+ 
+ /-- Incidence of a particular physical edge with a particular realized square. -/
+ structure Incident (A : Atlas) (m : Match s z (A.square sq)) (t : BarId) (e : Edge s) : Prop where
+--- a/OAI/Geometry/PlaneColoring/Barrier/FrontierBarrier.lean
++++ b/OAI/Geometry/PlaneColoring/Barrier/FrontierBarrier.lean
+@@ -390,7 +390,7 @@
+   classical
+   let p (z : V) := if B.central z then 0 else B.I z u v
+   have cu := (Center.mem m).1
+-  refine ⟨⟨fun x y => B.I v x y + (p y - p x), ⟨p,fun _ h => ite_eq_left h,fun _ => by simp⟩, ?_, ?_⟩⟩
++  refine ⟨⟨fun x y => B.I v x y + (p y - p x), ⟨p,fun _ h => if_pos h,fun _ => by simp⟩, ?_, ?_⟩⟩
+   · intro x y e diff
+     have far₁ : ¬B.near u x := (Center.mem m).2 ▸ diff
+     have far₂ := mt (@B.near_symm x u) far₁
+@@ -398,16 +398,16 @@
+     rw [B.support e.edge far₂ (far e.plain cu)] at sq
+     have px : p x = B.I x u v := by
+       by_cases cx : B.central x
+-      · exact (ite_eq_left cx).trans (B.support f far₁ (far nv cx)).symm
+-      · exact ite_eq_right cx
+-    have py : p y = B.I y u v := ite_eq_right e.plain
++      · exact (if_pos cx).trans (B.support f far₁ (far nv cx)).symm
++      · exact if_neg cx
++    have py : p y = B.I y u v := if_neg e.plain
+     omega
+   · intro x y e mx near
+     have sq := (B.square e.edge e.src e.tgt e.plain f nv).resolve_right fun h => h.2.2 near
+     rw [B.I_sign cu (Center.near mx m) e.edge e.plain,
+       B.I_sign (Center.mem mx).1 (Center.near m mx) f nv,
+       ← (B.central_near cu (Center.near m mx)).2.2] at sq
+-    simp only [p, ite_eq_left (Center.mem mx).1, ite_eq_right e.plain]
++    simp only [p, if_pos (Center.mem mx).1, if_neg e.plain]
+     omega
+ 
+ namespace Profile
+--- a/OAI/Geometry/PlaneColoring/Book/AtlasProof/Coverage.lean
++++ b/OAI/Geometry/PlaneColoring/Book/AtlasProof/Coverage.lean
+@@ -49,13 +49,13 @@
+     have hj : j < orbitSplit * 128 := by have := k.isLt; omega
+     have h' := checks.spread j (by unfold spreadSize; omega)
+     have hk' := k.isLt
+-    rw [spreadRow,spreadIndex,ite_eq_left hj,ite_eq_left hj,
++    rw [spreadRow,spreadIndex,if_pos hj,if_pos hj,
+       show j/128 = i by omega, show j%128 = k.toNat by omega] at h'
+     simpa using h'
+   · let j := orbitSplit * 128 + (i-orbitSplit)*16 + k.toNat
+     have hj : ¬ j < orbitSplit * 128 := by omega
+     have h' := checks.spread j (by unfold spreadSize; omega)
+-    rw [spreadRow,spreadIndex,ite_eq_right hj,ite_eq_right hj,
++    rw [spreadRow,spreadIndex,if_neg hj,if_neg hj,
+       show orbitSplit + (j - orbitSplit*128)/16 = i by omega,
+       show j%16 = k.toNat by omega] at h'
+     simpa using h'
+@@ -149,7 +149,7 @@
+   subst k
+   have low : finalSize ≤ i := by
+     by_contra! h
+-    rw [last, ite_eq_left h] at hk
++    rw [last, if_pos h] at hk
+     omega
+   have step := checks.paths (i-finalSize) (by omega)
+   dsimp only at step
+--- a/OAI/Geometry/PlaneColoring/Book/AtlasProof/Incidence.lean
++++ b/OAI/Geometry/PlaneColoring/Book/AtlasProof/Incidence.lean
+@@ -86,7 +86,7 @@
+   have si := BitVec.lt_def.mp (BitVec.ult_iff_lt.mp hs)
+   have recSq : BitVec.ofNat 18 sq.toNat = sq := by simp
+   have ks : k < sizeAt (base.square (BitVec.ofNat 18 sq.toNat)) i j := by
+-    rw [recSq, sizeAt, ite_eq_left hr]
++    rw [recSq, sizeAt, if_pos hr]
+     exact hk
+   refine ⟨⟨⟨_,si⟩, i.toFin, j, ⟨k,ks⟩⟩, ?_⟩
+   change Request.mk (BitVec.ofNat 18 sq.toNat) i j
+--- a/OAI/Geometry/PlaneColoring/BorelTransfer.lean
++++ b/OAI/Geometry/PlaneColoring/BorelTransfer.lean
+@@ -298,7 +298,8 @@
+   have hs : Summable (fun n => ‖g n‖) := summable_geometric_two.of_nonneg_of_le (fun n => norm_nonneg _) (fun n => by simpa only [g,dist_eq_norm] using (index_bound μ f hf n t).le)
+   have ha : ∀ᵐ x ∂μ, Summable (fun n => ‖g n x‖) := by
+     apply summable_norm_of_tsum_eLpNorm_ne_top (by norm_num : (1:ℝ≥0∞) ≤ 2)
+-    simpa only [← Lp.enorm_def] using (tsum_enorm_ne_top_iff_summable_norm.mpr hs)
++    · exact fun n => Lp.aestronglyMeasurable (g n)
++    · simpa only [← Lp.enorm_def] using (tsum_enorm_ne_top_iff_summable_norm.mpr hs)
+   have he : ∀ᵐ x ∂μ, ∀ n, g n x = approxField μ f hf n (t,x)-f t x :=
+     ae_all_iff.mpr fun n => Lp.coeFn_sub _ _
+   filter_upwards [ha,he] with x hx he
+@@ -434,7 +435,7 @@
+     obtain ⟨i,hi⟩ := hex
+     exact ⟨i,Finset.mem_filter.mpr ⟨Finset.mem_univ _,hi⟩⟩
+   have hmem : positiveSelect f x ∈ positiveSupport f x := by
+-    simp only [positiveSelect,pickSupport,dite_eq_left hn]
++    simp only [positiveSelect,pickSupport,dif_pos hn]
+     exact hn.choose_spec
+   exact (Finset.mem_filter.mp hmem).2
+ end EuclideanFiveColor
+--- a/OAI/Geometry/PlaneColoring/Carrier/Frontier/Limits.lean
++++ b/OAI/Geometry/PlaneColoring/Carrier/Frontier/Limits.lean
+@@ -35,7 +35,7 @@
+   classical
+   obtain ⟨_,x,-⟩ := h.exists
+   refine ⟨fun n => if hn : ∃ x, p n x then hn.choose else x, h.mono fun n hn => ?_⟩
+-  simpa only [dite_eq_left hn] using hn.choose_spec
++  simpa only [dif_pos hn] using hn.choose_spec
+ 
+ lemma tail_by_contra {p : ℕ → Prop} (h : (∀ᶠ n in tail, ¬p n) → False) : ∀ᶠ n in tail, p n :=
+   (Ultrafilter.eventually_or.mp (Eventually.of_forall fun n => em (p n))).resolve_right h
+--- a/OAI/Geometry/PlaneColoring/Cover/BoundaryContacts.lean
++++ b/OAI/Geometry/PlaneColoring/Cover/BoundaryContacts.lean
+@@ -123,7 +123,7 @@
+   filter_upwards [eventually_eventually_nhds.mpr eq] with y e
+   have a : y ∈ interior S.K ↔ y ∈ side k.x (S.inside k) := by
+     rw [← interior_side]
+-    exact EventuallyEqSet.mem_interior_iff e
++    exact EventuallyEq.mem_interior_iff e
+   exact ⟨a,fun front => of_not_not fun n => front.2
+     (a.mpr (side_iff.mpr ⟨S.side_constraint hk (S.closed.frontier_subset front),n⟩))⟩
+ 
+--- a/OAI/Geometry/PlaneColoring/Cover/CarrierBuild/FinalPalette.lean
++++ b/OAI/Geometry/PlaneColoring/Cover/CarrierBuild/FinalPalette.lean
+@@ -65,10 +65,10 @@
+ 
+ lemma off (hx : F.radial.proj x ∉ corners H) :
+     F.pal x = F.middle.pal (F.radial.proj x) :=
+-  dite_eq_right hx
++  dif_neg hx
+ 
+ lemma on_disk (hv : v ∈ corners H) (e : F.radial.proj x = v) :
+-    F.pal x = F.patch hv x := by subst v; exact dite_eq_left hv
++    F.pal x = F.patch hv x := by subst v; exact dif_pos hv
+ 
+ lemma proj_disk (hv : v ∈ corners H) (e : F.radial.proj x = v) :
+     F.proj x = v := by subst v; exact F.middle.corner_fixed hv
+--- a/OAI/Geometry/PlaneColoring/Cover/GenericStationaryLaw.lean
++++ b/OAI/Geometry/PlaneColoring/Cover/GenericStationaryLaw.lean
+@@ -26,7 +26,7 @@
+     IsClosed {μ : ProbabilityMeasure Cover | Stationary μ} := by
+   have he (μ : ProbabilityMeasure Cover) (z : Site) :
+       MeasurePreserving (fun H : Cover => H.shift (Site.vec z)) μ μ ↔
+-        μ.map (fun H => H.shift (Site.vec z)) = μ := by
++        μ.map (continuous_shift (Site.vec z)).aemeasurable = μ := by
+     rw [← ProbabilityMeasure.toMeasure_injective.eq_iff, ProbabilityMeasure.toMeasure_map]
+     exact ⟨fun h => h.map_eq, fun h => ⟨(continuous_shift _).measurable, h⟩⟩
+   simp_rw [Stationary, he, ofPred_forall]
+--- a/OAI/Geometry/PlaneColoring/Cover/KeptCorners.lean
++++ b/OAI/Geometry/PlaneColoring/Cover/KeptCorners.lean
+@@ -37,7 +37,7 @@
+     else H.tok x a
+ 
+ theorem corner_ext (he : H.Exterior x a) : corner H x a = H.tok x a := by
+-  rw [corner, dite_eq_right]
++  rw [corner, dif_neg]
+   rintro ⟨S,hs,e⟩
+   exact he.ne S (kept_ground he.ground hs) hs e
+ 
+--- a/OAI/Geometry/PlaneColoring/Cover/OriginalTokens.lean
++++ b/OAI/Geometry/PlaneColoring/Cover/OriginalTokens.lean
+@@ -161,7 +161,7 @@
+   classical exact if h : x ∈ H a then out ⟨(x,a),h⟩ else Classical.ofNonempty
+ 
+ theorem at_tok {x : ℂ} {a : Color} (h : a ∈ H.M x) : (H.tok x a).At x a := by
+-  rw [tok, dite_eq_left (H.mem_M.mp h)]
++  rw [tok, dif_pos (H.mem_M.mp h)]
+   exact ⟨⟨_,rfl,rfl⟩,rfl⟩
+ 
+ theorem continuousOn_tok (a : Color) : ContinuousOn (fun x => H.tok x a) (H a) := by
+@@ -171,14 +171,14 @@
+     (continuous_subtype_val.prodMk continuous_const).subtype_mk _
+   convert quotient_out.continuous.comp hf using 1
+   funext x
+-  exact dite_eq_left x.property
++  exact dif_pos x.property
+ 
+ namespace Token
+ 
+ variable {H} {s t : H.Token} {x y : ℂ} {a : Color}
+ 
+ theorem At.tok_eq (h : s.At x a) : H.tok x a = s := by
+-  rw [tok, dite_eq_left h.region]
++  rw [tok, dif_pos h.region]
+   obtain ⟨p, (rfl : out p = s), rfl⟩ := h.loc
+   obtain rfl := h.col
+   rfl
+--- a/OAI/Geometry/PlaneColoring/Cover/Patch/SparseGluing.lean
++++ b/OAI/Geometry/PlaneColoring/Cover/Patch/SparseGluing.lean
+@@ -24,7 +24,7 @@
+     x ∈ closure (interior A) ↔ x ∈ closure (interior B) := by
+   have hc : ((interior A)ᶜ : Set ℂ) =ᶠ[𝓝 x] ((interior B)ᶜ : Set ℂ) := by
+     filter_upwards [eventually_eventually_nhds.mpr h] with y hy
+-    exact propext (not_congr (EventuallyEqSet.mem_interior_iff hy))
++    exact propext (not_congr (EventuallyEq.mem_interior_iff hy))
+   simpa only [interior_compl, mem_compl_iff, not_iff_not] using hc.mem_interior_iff
+ 
+ /-- A family of sets which locally agrees with a regular cover on every
+@@ -212,7 +212,7 @@
+ lemma patch_measurable (c : Coset N) (hf : Change r f) (hm : Measurable f) :
+     Measurable (patch hN c hf) := by
+   have hframe : Measurable (inFrame hf) :=
+-    Measurable.subtype_mk (measurable_id.prodMk (Measurable.of_eval fun z =>
++    Measurable.subtype_mk (measurable_id.prodMk (measurable_pi_iff.mpr fun z =>
+       (continuous_shift _).measurable.comp (hm.comp (continuous_shift _).measurable)))
+   exact (continuous_glue hN c).measurable.comp hframe
+ 
+--- a/OAI/Geometry/PlaneColoring/Cover/PostSurgeryConstruction.lean
++++ b/OAI/Geometry/PlaneColoring/Cover/PostSurgeryConstruction.lean
+@@ -32,7 +32,7 @@
+     ⟨Classical.choose exists_posted, Classical.choose_spec exists_posted⟩
+ 
+ private theorem pro_val (hs : s.Posted) : (promote s).val = s := by
+-  rw [promote, dite_eq_left hs]
++  rw [promote, dif_pos hs]
+ 
+ private theorem pro_pos (h : s.Pos x) : (promote s).val.Pos x := by rwa [pro_val h.posted]
+ 
+--- a/OAI/Geometry/PlaneColoring/Cover/Ribbon/Window.lean
++++ b/OAI/Geometry/PlaneColoring/Cover/Ribbon/Window.lean
+@@ -51,7 +51,7 @@
+ 
+ theorem previous (hl : i < 16) (hr : 16 ≤ j) (h : j = i+15 ∨ j = i+14) :
+     v.index j - v.index i = v.r - v.l - 1 ∨ v.index j - v.index i = v.r - v.l - 2 := by
+-  rw [index,index,ite_eq_left hl,ite_eq_right (by bv_omega : ¬ j < 16)]
++  rw [index,index,if_pos hl,if_neg (by bv_omega : ¬ j < 16)]
+   bv_omega
+ 
+ def knot (i : I) := v.w (v.index i)
+--- a/OAI/Geometry/PlaneColoring/Cover/ShapeGeometry/PodCells.lean
++++ b/OAI/Geometry/PlaneColoring/Cover/ShapeGeometry/PodCells.lean
+@@ -30,7 +30,7 @@
+ open Classical in
+ def inside (s : Knot H) := if s = P.base then !P.i else P.i
+ 
+-lemma inside_base : P.inside P.base = !P.i := ite_eq_left rfl
++lemma inside_base : P.inside P.base = !P.i := if_pos rfl
+ 
+ def roof : Set ℂ := ⋃ b, (P.leg b).trace
+ 
+@@ -66,7 +66,7 @@
+ lemma leg_side (b) : P.leg b ∈ P.sides := P.swap.ear_vert b
+ 
+ lemma inside_leg (b) : P.inside (P.leg b) = P.i :=
+-  ite_eq_right (P.swap.leg_two b).ne.symm
++  if_neg (P.swap.leg_two b).ne.symm
+ 
+ def frame : Frame :=
+   ⟨P.base.x, fun b => (P.leg b).x,
+--- a/OAI/Geometry/PlaneColoring/Cover/StationaryPersistence.lean
++++ b/OAI/Geometry/PlaneColoring/Cover/StationaryPersistence.lean
+@@ -39,7 +39,7 @@
+     (ht : ∀ x, Tendsto (fun n => f n x) atTop (𝓝 (g x)))
+     (hA : IsClosed A) (hstable : Stable μ A) :
+     ∀ᵐ x ∂(m : Measure X), g x ∈ A → ∃ᶠ n in atTop, f n x ∈ A := by
+-  let ν (n) := m.map (f n)
++  let ν (n) := m.map (hf n).aemeasurable
+   let L (B : Set Cover) := {x | ∃ᶠ n in atTop, f n x ∈ B}
+   have sub B (hB : IsClosed B) : L B ⊆ g ⁻¹' B :=
+     fun x hx => hB.mem_of_frequently_of_tendsto hx (ht x)
+@@ -177,7 +177,7 @@
+   filter_upwards [ball_mem_nhds H (hε n)] with K hK hag
+   by_contra hnot
+   have hx := hk' n ⟨K,hag,hK,hnot⟩
+-  rw [show f n H = k n H from ite_eq_left hx] at hn
++  rw [show f n H = k n H from if_pos hx] at hn
+   exact hx.2.2 hn
+ 
+ def IsLocal (A : Set Cover) : Prop :=
+--- a/OAI/Geometry/PlaneColoring/Cover/Surgery/CarrierSpokes.lean
++++ b/OAI/Geometry/PlaneColoring/Cover/Surgery/CarrierSpokes.lean
+@@ -21,10 +21,10 @@
+ 
+ def spoke (i : ℤ) := if Even i then G.jump W i else G.arc W i
+ 
+-lemma even_spoke (hi : Even i) : G.spoke W i = G.jump W i := ite_eq_left hi
++lemma even_spoke (hi : Even i) : G.spoke W i = G.jump W i := if_pos hi
+ 
+ lemma odd_spoke (hi : Odd i) : G.spoke W i = G.arc W i :=
+-  ite_eq_right (Int.not_even_iff_odd.mpr hi)
++  if_neg (Int.not_even_iff_odd.mpr hi)
+ 
+ lemma color_spoke (i : ℤ) : P.color (G.spoke W i) = W.label i := by
+   unfold spoke
+--- a/OAI/Geometry/PlaneColoring/Cover/ThroughTangentSectors.lean
++++ b/OAI/Geometry/PlaneColoring/Cover/ThroughTangentSectors.lean
+@@ -277,7 +277,7 @@
+     · rw [show i+2=i+1+1 by omega]
+       exact (C.overlap _).2
+   unfold cut
+-  rw [ite_eq_left hl,add_sub_cancel_right]
++  rw [if_pos hl,add_sub_cancel_right]
+   split
+   next h => exact h
+   have hw := (C.solid_iff i).mp (hs _ (C.toCircuit.mem i))
+--- a/OAI/Geometry/PlaneColoring/Fan/CellRealization.lean
++++ b/OAI/Geometry/PlaneColoring/Fan/CellRealization.lean
+@@ -53,7 +53,7 @@
+   rw [patch]
+   split
+   · exact wedge_broad x (f.bin_nonempty hk)
+-  rw [part, ite_eq_right nt]
++  rw [part, if_neg nt]
+   split
+   · exact scan_broad _ _ _
+   · exact Cut.broad_half _ _ _ _
+@@ -73,15 +73,15 @@
+ 
+ lemma patch_half (x) (d : D) (t u) :
+     f.patch x d.even (half t u) = Cut.half x (f.angle d) t u := by
+-  rw [patch, ite_eq_right (by cases t <;> cases u <;> decide), D.even_dir, part_half]
++  rw [patch, if_neg (by cases t <;> cases u <;> decide), D.even_dir, part_half]
+ 
+ lemma patch_thin (x) (d : D) :
+     f.patch x d.even thin = Cut.thin x (f.angle d) := by
+-  rw [patch, ite_eq_right (by decide), D.even_dir, part_thin]
++  rw [patch, if_neg (by decide), D.even_dir, part_thin]
+ 
+ lemma patch_test (x) (d : D) (t) :
+     f.patch x d.even (test t) = f.trial x d t := by
+-  rw [patch, ite_eq_right (by cases t <;> decide), D.even_dir, part_test]
++  rw [patch, if_neg (by cases t <;> decide), D.even_dir, part_test]
+ 
+ lemma ray_flip (hd : d.ok l) (t) :
+     ray (f.angle (d.flip t)) = if t then -ray (f.angle d) else ray (f.angle d) := by
+--- a/OAI/Geometry/PlaneColoring/Fan/Frame/Angles.lean
++++ b/OAI/Geometry/PlaneColoring/Fan/Frame/Angles.lean
+@@ -47,8 +47,8 @@
+   have h := hd.k_opp
+   rw [nextAngle, nextAngle, hd.next_opp, D.j_opp, D.j_opp]
+   split at h
+-  · rename_i a; rw [ite_eq_left a, h]; push_cast; ring
+-  · rename_i a; rw [ite_eq_right a, h]; push_cast; ring
++  · rename_i a; rw [if_pos a, h]; push_cast; ring
++  · rename_i a; rw [if_neg a, h]; push_cast; ring
+ 
+ lemma mono {i j : J} (hij : i ≤ j) (hj : j < h l) : (f.phase i).α ≤ (f.phase j).α := by
+   rcases (BitVec.le_def.mp hij).eq_or_lt with eq | lt
+@@ -168,8 +168,8 @@
+   split at hab <;> split at hab <;> try omega
+   next ga gb =>
+     have eq : a.dir = b.dir := BitVec.toNat_inj.mp (by omega)
+-    rw [ite_eq_right ga, mem_singleton_iff, eq] at hθ
+-    rw [ite_eq_left gb] at hφ
++    rw [if_neg ga, mem_singleton_iff, eq] at hθ
++    rw [if_pos gb] at hφ
+     rw [hθ]; exact hφ.1
+ 
+ lemma bin_opp (ha : a.ok l) (hθ : θ ∈ f.bin a) :
+@@ -179,10 +179,10 @@
+   simp only [a.lt_iff_half]
+   split at hθ
+   next h =>
+-    rw [ite_eq_left h]
++    rw [if_pos h]
+     constructor <;> linarith [hθ.1,hθ.2]
+   next h =>
+-    rw [ite_eq_right h, mem_singleton_iff, mem_singleton_iff.mp hθ]; ring
++    rw [if_neg h, mem_singleton_iff, mem_singleton_iff.mp hθ]; ring
+ 
+ lemma bin_unique (ha : a.ok l) (hb : b.ok l)
+     (hθ : θ ∈ f.bin a) (hφ : φ ∈ f.bin b) (e : ray θ = ray φ) : a = b ∧ θ = φ := by
+--- a/OAI/Geometry/PlaneColoring/Fan/Frame/ProofWing.lean
++++ b/OAI/Geometry/PlaneColoring/Fan/Frame/ProofWing.lean
+@@ -50,7 +50,7 @@
+   rw [add_sub_cancel_left]
+   rw [f.ray_back hd] at neg
+   cases u
+-  · rw [ite_eq_right (by decide),inner_neg_right,neg_neg_iff_pos] at neg; exact neg
++  · rw [if_neg (by decide),inner_neg_right,neg_neg_iff_pos] at neg; exact neg
+   · exact neg
+ 
+ lemma wedge_wing (hd : d.ok l) (hk : k.ok l) (hin : (back d u).even.inner k) (x) :
+--- a/OAI/Geometry/PlaneColoring/Fan/Fuzzy.lean
++++ b/OAI/Geometry/PlaneColoring/Fan/Fuzzy.lean
+@@ -37,10 +37,10 @@
+   rw [Bin.inner_iff] at hin
+   split at hin
+   next h =>
+-    rw [ite_eq_left h] at ho
++    rw [if_pos h] at ho
+     exact inner_arc ⟨f.bin_lt ha hb hin.1 hθ hφ, f.bin_lt hb ha.opp hin.2 hφ ho⟩
+   next h =>
+-    rw [ite_eq_right h] at ho
++    rw [if_neg h] at ho
+     rcases hin with hab|hbo
+     · exact inner_arc ⟨f.bin_lt ha hb hab hθ hφ,
+         by linarith [(f.bin_mem ha.opp ho).1, (f.bin_mem hb hφ).2]⟩
+--- a/OAI/Geometry/PlaneColoring/Fan/Position.lean
++++ b/OAI/Geometry/PlaneColoring/Fan/Position.lean
+@@ -38,7 +38,7 @@
+       simp only [digit, pow_zero, Int.ediv_one, one_mul, ↓reduceIte]
+       omega
+     | succ k =>
+-      rw [digit_succ, digit_succ, pow_zero, one_mul, ite_eq_right (by omega), add_zero,
++      rw [digit_succ, digit_succ, pow_zero, one_mul, if_neg (by omega), add_zero,
+         show (x+y)/16 = x/16 by omega]
+   | succ n ih =>
+     rw [pow_succ', mul_assoc]
+@@ -101,7 +101,7 @@
+   rw [v_a] at ha
+   rw [v_b] at hb
+   have he := digit_update ha (2*d.j.toNat+1)
+-  rw [ite_eq_right (by omega), add_zero] at he
++  rw [if_neg (by omega), add_zero] at he
+   rw [← he] at hb
+   rw [v_a, v_b, v_a, v_b]
+   constructor <;>
+@@ -132,7 +132,7 @@
+   have hl' : (h l).toNat ≤ 5 := hl
+   have hj : d.j.toNat < (h l).toNat := hd.2
+   rw [displacement, displacement, ← Finset.sum_ite_eq' (Finset.range (h l).toNat)
+-    d.j.toNat (fun _ => ray (α d.j + d.k.toNat)) |>.trans (ite_eq_left (Finset.mem_range.mpr hj)),
++    d.j.toNat (fun _ => ray (α d.j + d.k.toNat)) |>.trans (if_pos (Finset.mem_range.mpr hj)),
+     ← Finset.sum_add_distrib]
+   refine Finset.sum_congr rfl fun i hi => ?_
+   dsimp only
+--- a/OAI/Geometry/PlaneColoring/Grid/SkeletonCut.lean
++++ b/OAI/Geometry/PlaneColoring/Grid/SkeletonCut.lean
+@@ -133,7 +133,7 @@
+       rw [each 0, each 1, each 2]
+       show e (f.vert 1) - _ + (e (f.vert 2) - _) + (e (f.vert 0) - _) = 0
+       omega
+-    · have each (j) : a (f.vert j) (f.vert (j+1)) = 0 := ite_eq_right (fun ha => hy ⟨j,ha.2⟩)
++    · have each (j) : a (f.vert j) (f.vert (j+1)) = 0 := if_neg (fun ha => hy ⟨j,ha.2⟩)
+       change a _ (f.vert (0+1)) + a _ (f.vert (1+1)) + a _ (f.vert (2+1)) = 0
+       rw [each 0, each 1, each 2, zero_add, zero_add]
+   obtain ⟨p, p₀, grad⟩ := integrate a b ha h₀ hc
+--- a/OAI/Geometry/PlaneColoring/Influence/Game/FrontierIncrement.lean
++++ b/OAI/Geometry/PlaneColoring/Influence/Game/FrontierIncrement.lean
+@@ -39,7 +39,7 @@
+ variable {G} {i j k : Color}
+ 
+ private theorem idx (hi : i ∈ G.U) (hj : j ∈ G.U) (h : i ≠ j) : G.index i ≠ G.index j := by
+-  rw [index, index, dite_eq_left hi, dite_eq_left hj]
++  rw [index, index, dif_pos hi, dif_pos hj]
+   exact fun e => h (congrArg Subtype.val ((Fintype.equivFinOfCardEq _).injective e))
+ 
+ lemma s_rev (hi : i ∈ G.U) (hj : j ∈ G.U) (h : i ≠ j) : G.s i j = -G.s j i := by
+@@ -121,9 +121,9 @@
+ 
+ lemma bit_symm (x y : G.V) : bit x y = bit y x := bit_congr ⟨Near.symm,Near.symm⟩
+ 
+-lemma bit_one (h : Near x y) : bit x y = 1 := ite_eq_left h
+-
+-lemma bit_zero (h : ¬Near x y) : bit x y = 0 := ite_eq_right h
++lemma bit_one (h : Near x y) : bit x y = 1 := if_pos h
++
++lemma bit_zero (h : ¬Near x y) : bit x y = 0 := if_neg h
+ 
+ lemma bit_distinct (h : x.i ≠ y.i) : bit x y = 0 := bit_zero fun n => h n.color
+ 
+@@ -167,10 +167,10 @@
+   else G.s x.i y.i * (bit x u + bit y u)
+ 
+ lemma I_eq (u : G.V) (h : x.i = y.i) : I u x y = coef x y * (bit y u - bit x u) :=
+-  ite_eq_left h
++  if_pos h
+ 
+ lemma I_ne (u : G.V) (h : x.i ≠ y.i) : I u x y = G.s x.i y.i * (bit x u + bit y u) :=
+-  ite_eq_right h
++  if_neg h
+ 
+ lemma I_congr (h : bit x u = bit x v) (k : bit y u = bit y v) : I u x y = I v x y := by
+   unfold I
+--- a/OAI/Geometry/PlaneColoring/MeasurableProper.lean
++++ b/OAI/Geometry/PlaneColoring/MeasurableProper.lean
+@@ -32,7 +32,7 @@
+       ENNReal.ofReal_ne_top
+ 
+ instance circleMeasure_isProbabilityMeasure : IsProbabilityMeasure circleMeasure :=
+-  inferInstanceAs (IsProbabilityMeasure (Measure.map circleDir normalizedAngleMeasure))
++  Measure.isProbabilityMeasure_map measurable_circleDir.aemeasurable
+ 
+ @[simp]
+ theorem norm_circleDir (t : ℝ) : ‖circleDir t‖ = 1 := by
+@@ -180,7 +180,7 @@
+ 
+ instance : IsProbabilityMeasure circleArcMeasure := by
+   unfold circleArcMeasure
+-  infer_instance
++  exact Measure.isProbabilityMeasure_map measurable_circleDir.subtype_mk.aemeasurable
+ 
+ theorem measurePreserving_val_circleArcMeasure :
+     MeasurePreserving Subtype.val circleArcMeasure circleMeasure where
+--- a/OAI/Geometry/PlaneColoring/PaletteCrossing/CrossingCrown.lean
++++ b/OAI/Geometry/PlaneColoring/PaletteCrossing/CrossingCrown.lean
+@@ -23,7 +23,7 @@
+     unfold angled at h
+     revert d; decide +kernel
+   rcases bits with ⟨n, e, el, h₀, h₁, h₂, h₅⟩
+-  simpa only [ite_eq_right h₀, ite_eq_right h₁, ite_eq_right h₂, ite_eq_right h₅, e] using
++  simpa only [if_neg h₀, if_neg h₁, if_neg h₂, if_neg h₅, e] using
+     q r n (.inr (e.symm ▸ h)) (l.trans el.symm) ix i
+ 
+ lemma phases {t u : ℝ} (lo : t < u) (hi : u < t+3) :
+--- a/OAI/Geometry/PlaneColoring/PaletteCrossing/Path.lean
++++ b/OAI/Geometry/PlaneColoring/PaletteCrossing/Path.lean
+@@ -1,7 +1,7 @@
+ module
+ 
+ public import OAI.Geometry.PlaneColoring.PaletteCrossing.Schema
+-public import Mathlib.Basic.Real.Basic
++public import Mathlib.Data.Real.Basic
+ 
+ /-!
+ # King's path argument
+--- a/OAI/Geometry/PlaneColoring/PaletteCrossing/Plans.lean
++++ b/OAI/Geometry/PlaneColoring/PaletteCrossing/Plans.lean
+@@ -29,7 +29,7 @@
+   · intro i j ij jn
+     have hi := (by decide : ∀ n i j : J, i < j → j < n+1 → i < n) n i j ij jn
+     unfold push
+-    rw [ite_eq_left hi]
++    rw [if_pos hi]
+     split
+     · exact h.1 i j ij ‹_›
+     · exact lt_of_le_of_lt (h.2 i hi) l
+--- a/OAI/Geometry/PlaneColoring/Pants/Mode/Charge.lean
++++ b/OAI/Geometry/PlaneColoring/Pants/Mode/Charge.lean
+@@ -58,7 +58,7 @@
+   have ne : ∑ a ∈ s, weight s c a ≠ 0 := by
+     have h := weight_sum s c (f := fun _ => 1) (by intros; rfl)
+     simp only [mul_one,sum_const,nsmul_eq_mul] at h
+-    rw [h,CharTwo.natCast_eq_ite, ite_eq_right (Nat.not_even_iff_odd.mpr hs)]
++    rw [h,CharTwo.natCast_eq_ite, if_neg (Nat.not_even_iff_odd.mpr hs)]
+     exact one_ne_zero
+   rw [← sum_fiberwise_of_maps_to (fun a => mem_image_of_mem (s:=s) k)] at ne
+   obtain ⟨y,-,h⟩ := exists_ne_zero_of_sum_ne_zero ne
+--- a/OAI/Geometry/PlaneColoring/Pants/Mode/Select.lean
++++ b/OAI/Geometry/PlaneColoring/Pants/Mode/Select.lean
+@@ -103,7 +103,7 @@
+       intro th
+       apply no
+       have h : p (X.joint q d.1) := by
+-        by_contra h; exact hn (ite_eq_right h)
++        by_contra h; exact hn (if_neg h)
+       obtain ⟨k,hk,rk,g⟩ := h
+       exact ⟨k,hk,rk,X.good_joint g (X.good_band d e th)⟩
+     rw [X.mem,X.A.sys_back d imp]
+--- a/OAI/Geometry/PlaneColoring/Pipes/CensusTest/Soundness.lean
++++ b/OAI/Geometry/PlaneColoring/Pipes/CensusTest/Soundness.lean
+@@ -88,7 +88,7 @@
+   intro on
+   have qo := q.decode_on.mp on
+   rw [twins p hl s i ((Layer.ext_endpoint h).2.2.mp on), layer_eq (b qo)]
+-  rw [ite_eq_left qo] at e
++  rw [if_pos qo] at e
+   rw [e.2.1, Layer.there_eq qo]
+ 
+ lemma mask_bit (m : Book.Mask) {a : C} (ha : a < 6) :
+--- a/OAI/Geometry/PlaneColoring/Pipes/HarpGap.lean
++++ b/OAI/Geometry/PlaneColoring/Pipes/HarpGap.lean
+@@ -68,7 +68,7 @@
+   rw [gap_swap, gap_add_intCast, gap_swap b a]; abel
+ 
+ theorem gap_add_three (a b : Ang) : gap a (b+3) = gap a b + 6 := by
+-  convert gap_add_intCast a b 3 using 1; norm_num
++  convert gap_add_intCast a b 3 using 1 <;> norm_num
+ 
+ theorem gap_three_add (a b : Ang) : gap (a+3) b = gap a b + 6 := by
+   rw [gap_swap, gap_add_three, gap_swap b a, neg_add, neg_neg, show -(6:Gap) = 6 by decide]
+@@ -131,6 +131,6 @@
+   rw [← gap_eq_one, gap_intCast_add, sub_eq_iff_eq_add', add_comm]
+ 
+ theorem gap_eq_six {a b : Ang} : gap a b = 6 ↔ b = a + 3 := by
+-  convert gap_eq_even 3 (a:=a) (b:=b) using 2; norm_num
++  convert gap_eq_even 3 (a:=a) (b:=b) using 2 <;> norm_num
+ 
+ end OAI.Geometry.PlaneColoring.Pipes
+--- a/OAI/Geometry/PlaneColoring/Pipes/Layer/Bits.lean
++++ b/OAI/Geometry/PlaneColoring/Pipes/Layer/Bits.lean
+@@ -11,10 +11,10 @@
+   if k = 0 then pal else if k = 1 then mark else if k = 2 then l else if k = 3 then r else near
+ 
+ private theorem low {m n} {a : BitVec m} {b : BitVec n} {i : Nat} (h : i < n) :
+-    (a ++ b).getLsbD i = b.getLsbD i := by rw [BitVec.getLsbD_append, ite_eq_left h]
++    (a ++ b).getLsbD i = b.getLsbD i := by rw [BitVec.getLsbD_append, if_pos h]
+ 
+ private theorem high {m n} {a : BitVec m} {b : BitVec n} {i : Nat} (h : n ≤ i) :
+-    (a ++ b).getLsbD i = a.getLsbD (i-n) := by rw [BitVec.getLsbD_append, ite_eq_right (Nat.not_lt.mpr h)]
++    (a ++ b).getLsbD i = a.getLsbD (i-n) := by rw [BitVec.getLsbD_append, if_neg (Nat.not_lt.mpr h)]
+ 
+ variable (s p : BitVec 64) (a b l r n : Mask) (h : BitVec 2) (z : Bool)
+ 
+--- a/OAI/Geometry/PlaneColoring/Pipes/Layer/Semantics.lean
++++ b/OAI/Geometry/PlaneColoring/Pipes/Layer/Semantics.lean
+@@ -168,11 +168,11 @@
+   rw [pc_eq g i hi]
+   constructor
+   · rintro rfl
+-    rw [preimage, ite_eq_left (Fan.codeC_lt _), Fan.color_codeC,
++    rw [preimage, if_pos (Fan.codeC_lt _), Fan.color_codeC,
+       Equiv.symm_apply_apply, Fan.codeC_color hi]
+   · rintro rfl
+     rw [preimage_lt] at hi
+-    rw [preimage, ite_eq_left hi, Fan.color_codeC, Equiv.apply_symm_apply, Fan.codeC_color hi]
++    rw [preimage, if_pos hi, Fan.color_codeC, Equiv.apply_symm_apply, Fan.codeC_color hi]
+ 
+ private lemma edge_bit (g : GI) (a b i j : C) (hi : i < 6) (hj : j < 6) :
+     (edge g i j).getLsbD (a ++ b).toNat ↔ preimage g a = i ∧ preimage g b = j := by
+@@ -265,7 +265,7 @@
+ lemma there_eq {p : Q} (hp : p.on) :
+     there p = see p.decode.spin := by
+   rw [there, see]
+-  rw [ite_eq_left hp, Q.decode, ite_eq_left hp]
++  rw [if_pos hp, Q.decode, if_pos hp]
+   simp only [Pipe.spin]
+   rw [pay_there hp, heat_there, necklace_eq _ _ (rev_g p)]
+   simp [Q.here, Ty.sig, Half.turn, Sig.turn, Frame.side, mask_color, Pipe.On]
+--- a/OAI/Geometry/PlaneColoring/Pipes/Panel.lean
++++ b/OAI/Geometry/PlaneColoring/Pipes/Panel.lean
+@@ -90,7 +90,7 @@
+     rw [h.sp]
+     exact (by decide : ∀ t, ¬ (quietTag t).valid) _
+   have e : k.square.corner 0 = ⟨true, 0, k.a, k.b⟩ := by
+-    rw [Ticket.square, ite_eq_right hv]; rfl
++    rw [Ticket.square, if_neg hv]; rfl
+   obtain ⟨ha, hb, ty, ea, eb⟩ := m.corner e
+   refine { mode := .inl h
+            valid := ?_
+@@ -106,7 +106,7 @@
+     · cases r; exact ha; exact hb
+     · exact (Case.quiet_off h r he).elim
+   · intro r
+-    rw [Case.legTy, ite_eq_right hv, h.sp]
++    rw [Case.legTy, if_neg hv, h.sp]
+     rw [(by decide : ∀ t, (quietTag t - 90).setWidth 2 = t)]
+     cases r; exact rfl; exact ty.symm
+   · intro r t he
+@@ -130,7 +130,7 @@
+ 
+ lemma exact_active (h : Active k) (m : Corners s z k) : Exact s z k := by
+   have lo r := m.corner (Pivot.square_lo k h.valid r)
+-  have e r (l : (k.leg r).on) := (Pivot.square_hi k h.valid r).trans (ite_eq_left l)
++  have e r (l : (k.leg r).on) := (Pivot.square_hi k h.valid r).trans (if_pos l)
+   have hi r l := m.corner (e r l)
+   refine { mode := .inr h
+            valid := ?_
+@@ -146,7 +146,7 @@
+     · exact (lo r).2.1
+     · exact (hi r he).1
+   · intro r
+-    rw [← (lo r).2.2.1, Case.legTy, ite_eq_left h.valid]
++    rw [← (lo r).2.2.1, Case.legTy, if_pos h.valid]
+     cases r
+     · rfl
+     · rw [(pivot_true h.valid).1]; rfl
+--- a/OAI/Geometry/PlaneColoring/Pipes/Pivot.lean
++++ b/OAI/Geometry/PlaneColoring/Pipes/Pivot.lean
+@@ -83,13 +83,13 @@
+   let c0 : Corner := ⟨true, 0, v.pipe a, v.pipe b⟩
+   have e : t.square = ⟨z.gap, c0, Ticket.absent, Ticket.absent, Ticket.absent⟩ := by
+     have : ∀ t, ¬ (quietTag t).valid := by decide
+-    rw [Ticket.square, ite_eq_right (this v.ty)]
++    rw [Ticket.square, if_neg (this v.ty)]
+     rfl
+   have c (i : Ix) : t.square.corner i = if i = 0 then c0 else Ticket.absent := by
+     rw [e, Square.corner]; simp
+   have iz {i} (h : (t.square.corner i).reached) : i = 0 := by
+     rw [c] at h; split at h <;> simp_all only [Ticket.absent, Bool.false_eq_true]
+-  have cz : t.square.corner 0 = c0 := (c 0).trans (ite_eq_left rfl)
++  have cz : t.square.corner 0 = c0 := (c 0).trans (if_pos rfl)
+   have x : z.pos 0 = v.x := by change v.x + 0 + 0 = _; simp
+   have m : Match s z t.square := by
+     refine ⟨v.valid, by rw [e], ?_, ?_⟩
+@@ -127,7 +127,7 @@
+ 
+ lemma square_lo (t : Ticket) (h : t.sp.valid) (r : Bool) :
+     t.square.corner (lo r) = ⟨true, t.sp.g r, t.sp.pivot r, t.leg r⟩ := by
+-  rw [Ticket.square, ite_eq_left h]
++  rw [Ticket.square, if_pos h]
+   cases r
+   · rfl
+   · rw [(pivot_true h).1, (pivot_true h).2]; rfl
+@@ -137,7 +137,7 @@
+       if (t.leg r).on then
+         ⟨true, (t.sp.g r).comp (t.leg r).g, t.top r, (t.leg r).back⟩
+       else Ticket.absent := by
+-  rw [Ticket.square, ite_eq_left h]
++  rw [Ticket.square, if_pos h]
+   cases r
+   · have : (t.sp.g false).comp (t.leg false).g = (t.leg false).g :=
+       frame_inj (valid_comp ..) (valid_g _) (by rw [frame_comp, Spine.g_false, frame_zero, one_mul])
+@@ -186,14 +186,14 @@
+     · rw [hx, ← View.pipe_on]
+       exact e.on _
+     · rw [f.x_not, hx, ha]
+-      rw [top, dite_eq_left hr, View.pipe_on] at he
++      rw [top, dif_pos hr, View.pipe_on] at he
+       exact he
+   change f.sp = (leg e b r).sp at hsp
+   rw [← hsp]
+   have u : f.sp.toNat < 128 := BitVec.isLt _
+   rw [rank, rank] at hi
+   constructor
+-  · intro he; rw [ite_eq_left (ht he)] at hi
++  · intro he; rw [if_pos (ht he)] at hi
+     split at hi <;> omega
+   · intro l
+     change f.sp.toNat < e.sp.toNat at l
+@@ -202,7 +202,7 @@
+       · assumption
+       · split at hi <;> omega
+     · intro he
+-      rw [ite_eq_left (ht he)] at hi
++      rw [if_pos (ht he)] at hi
+       omega
+ 
+ def place : Place := ⟨(e.v false).x, e.a, b, e.f⟩
+@@ -214,7 +214,7 @@
+   have el (r) : (ticket e b).leg r = leg e b r := by cases r <;> rfl
+   have et (r) : (ticket e b).top r = top e b r := by cases r <;> rfl
+   refine ⟨e.valid, ?_, ?_⟩
+-  · intro r; rw [el, et]; intro hr; rw [top, dite_eq_right hr]
++  · intro r; rw [el, et]; intro hr; rw [top, dif_neg hr]
+   · intro r; rw [el, el, et]
+     intro hr l
+     obtain ⟨ha, hb⟩ := (h r hr).2 l
+@@ -254,7 +254,7 @@
+ 
+ lemma realization (h : Best e b) : Match s (place e b) (ticket e b).square where
+   valid := (e.v false).valid
+-  gap := by unfold ticket; rw [Ticket.square, ite_eq_left e.valid]
++  gap := by unfold ticket; rw [Ticket.square, if_pos e.valid]
+   corner := by
+     intro i hi
+     obtain ⟨r, rfl | rfl⟩ := cases_ix i
+@@ -268,7 +268,7 @@
+         · rw [angle_lo]; exact e.pipe r
+         · rw [dir_lo]; rfl
+     · rw [reach_hi] at hi
+-      rw [corner_hi, ite_eq_left hi]
++      rw [corner_hi, if_pos hi]
+       refine ⟨valid_comp .., ?_, (e.v r).next b hi, ?_, ?_, ?_⟩
+       · change ((e.sp.g r).comp _).frame.rev = _
+         rw [frame_comp]
+@@ -282,7 +282,7 @@
+       · intro j
+         cases j
+         · rw [show (place e b).dir (Pivot.hi r) false = e.angle r from by cases r <;> rfl,
+-              top, dite_eq_left hi]
++              top, dif_pos hi]
+           rfl
+         · rw [Pivot.hi, Place.dir_other, dir_lo, View.next_pipe (e.v r) b hi]
+           rfl
+@@ -295,7 +295,7 @@
+         exact (reach_hi ..).mpr hj
+     · cases j
+       · rw [reach_hi] at hi
+-        rw [corner_hi, ite_eq_left hi] at hj
++        rw [corner_hi, if_pos hi] at hj
+         rw [other_hi, reach_hi]
+         exact (h r hi).1 hj _
+       · rw [Pivot.hi, otherIx_otherIx, corner_lo]
+--- a/OAI/Geometry/PlaneColoring/Pipes/Standard.lean
++++ b/OAI/Geometry/PlaneColoring/Pipes/Standard.lean
+@@ -72,7 +72,7 @@
+     change σ x ∈ _
+     rw [show σ x = i ⟨_, hp hx⟩ from h ⟨_, hp hx⟩]
+     unfold i
+-    rw [dite_eq_left hx]
++    rw [dif_pos hx]
+     exact Subtype.property _
+ where
+   ne (a : q) (b : ↥(n \ q)) : a.val ≠ b.val := fun e =>
+--- a/OAI/Geometry/PlaneColoring/Reflection.lean
++++ b/OAI/Geometry/PlaneColoring/Reflection.lean
+@@ -265,7 +265,7 @@
+ 
+ private lemma conj_bd {B : Set ℂ} (hB : Bornology.IsBounded B) :
+     Bornology.IsBounded (conj ⁻¹' B) :=
+-  Complex.isometry_conj.antilipschitzWith.isBounded_preimage hB
++  Complex.isometry_conj.antilipschitz.isBounded_preimage hB
+ 
+ instance [H.Good] : H.reflect.Good where
+   persistence_multi hu _ hB := by
+--- a/OAI/Geometry/PlaneColoring/Regal/Plan/SweepIntervals.lean
++++ b/OAI/Geometry/PlaneColoring/Regal/Plan/SweepIntervals.lean
+@@ -73,7 +73,7 @@
+         rw [Function.update_apply,Function.update_apply]
+         split
+         · subst j
+-          rw [ite_eq_right (ne_lt jk).symm]
++          rw [if_neg (ne_lt jk).symm]
+           exact hi k jk kh
+         · split
+           · subst k; exact lo j jk
+@@ -129,7 +129,7 @@
+ private lemma adjacent (hd : d.ok p.lot) (m : p.Moves (d.next p.lot)) :
+     (p.frame s i).nextAngle d = p.angle i (d.next p.lot) := by
+   have h := same_step hd m.pos
+-  rw [Frame.nextAngle, ite_eq_left h, angle,(hd.next_same h).1, add_zero]; rfl
++  rw [Frame.nextAngle, if_pos h, angle,(hd.next_same h).1, add_zero]; rfl
+ 
+ private lemma some_gap (θ : ℝ) :
+     ∃ d : D, d.ok p.lot ∧
+--- a/OAI/Geometry/PlaneColoring/Regal/SeamPinning.lean
++++ b/OAI/Geometry/PlaneColoring/Regal/SeamPinning.lean
+@@ -36,9 +36,9 @@
+     {z : ℝ} (hz : H.ThroughHull x a z) :
+     0 ≤ ⟪ray z, ray φ⟫_ℝ := by
+   cases u
+-  · rw [fwd,ite_eq_right Bool.false_ne_true]
++  · rw [fwd,if_neg Bool.false_ne_true]
+     simpa only [add_sub_cancel_left] using h.2.dot hz
+-  · rw [fwd,ite_eq_left rfl,inner_neg_right,neg_nonneg]
++  · rw [fwd,if_pos rfl,inner_neg_right,neg_nonneg]
+     simpa only [add_sub_cancel_left] using h.2.dot hz
+ 
+ section endpoint
+@@ -141,7 +141,7 @@
+     ray (S.angle (n+1)) = ray (if u then φ + 3/2 else φ - 3/2) := by
+   cases u
+   · rw [end_perp (sector_lt S n) (S.short n) (h.dot rfl (start_hull S n)) orth,
+-        ite_eq_right Bool.false_ne_true, show φ - 3/2 = (φ - 3) + 3/2 by ring]
++        if_neg Bool.false_ne_true, show φ - 3/2 = (φ - 3) + 3/2 by ring]
+     rw [ray_add (φ-3), ray_sub_three, opp, neg_neg, ← ray_add]
+   · exact end_perp (sector_lt S n) (S.short n) (h.dot opp (start_hull S n))
+       (by rw [opp,inner_neg_right,orth,neg_zero])
+--- a/OAI/Geometry/PlaneColoring/Sea/CrossingCochains.lean
++++ b/OAI/Geometry/PlaneColoring/Sea/CrossingCochains.lean
+@@ -46,7 +46,7 @@
+     rcases lt_abs.mp hx with hx|hx
+     · refine ⟨0, fun y d => ?_⟩
+       have : ¬ y.re < 0 := by linarith only [hx, (abs_le.mp (re y d)).2]
+-      simp only [sector, ite_eq_right this]
++      simp only [sector, if_neg this]
+       split <;> decide
+     · refine ⟨2, fun y d => ?_⟩
+       have : y.re < 0 := by linarith only [hx, (abs_le.mp (re y d)).1]
+@@ -57,11 +57,11 @@
+     rcases lt_abs.mp hy with hy|hy
+     · refine ⟨1, fun y d => ?_⟩
+       have : ¬ y.im < 0 := by linarith only [hy, (abs_le.mp (im y d)).2]
+-      simp only [sector, ite_eq_right this]
++      simp only [sector, if_neg this]
+       split <;> decide
+     · refine ⟨2, fun y d => ?_⟩
+       have : y.im < 0 := by linarith only [hy, (abs_le.mp (im y d)).1]
+-      simp only [sector, ite_eq_left this]
++      simp only [sector, if_pos this]
+       split <;> decide
+ 
+ /-- A single choice of crossing ray. -/
+--- a/OAI/Geometry/PlaneColoring/Sea/Five.lean
++++ b/OAI/Geometry/PlaneColoring/Sea/Five.lean
+@@ -53,13 +53,13 @@
+       if G.T u → G.T v then d u v else d v u
+     else 0
+   have up {u v} (l : G.link u v) (h : G.T u → G.T v) : f u v = d u v := by
+-    rw [show f u v = _ from ite_eq_left l, ite_eq_left h]
++    rw [show f u v = _ from if_pos l, if_pos h]
+   have diag u : d u u = 0 := by
+     have := hd ⟨u,u,u,G.refl u,G.refl u,G.refl u,id,id⟩
+     simpa using this.symm
+   have down {u v} (l : G.link u v) (h : G.T u → G.T v) : f v u = d u v := by
+     unfold f
+-    rw [ite_eq_left (G.symm l)]
++    rw [if_pos (G.symm l)]
+     split
+     · rename_i hv
+       exact CharTwo.add_eq_zero.mp
+@@ -72,7 +72,7 @@
+       · have h' : G.T v → G.T u := by tauto
+         rw [up (G.symm l) h', down (G.symm l) h']
+     · unfold f
+-      rw [ite_eq_right l, ite_eq_right (mt G.symm l)]
++      rw [if_neg l, if_neg (mt G.symm l)]
+   refine ⟨f, fun u => (up (G.refl u) id).trans (diag u), sym, ?_, ?_⟩
+   · have sorted (t : G.Face) :
+         f t.a t.b + f t.b t.c + f t.c t.a = 0 := by
+@@ -94,7 +94,7 @@
+       linarith [norm_sub_norm_le (G.pos u) (G.pos v),
+           show ‖G.pos u - G.pos v‖ ≤ 100 by simpa [dist_eq_norm] using G.short uv]
+     unfold f
+-    rw [ite_eq_left uv]
++    rw [if_pos uv]
+     split
+     · exact far_d u v ⟨uv,fv⟩
+     · rw [far_d v u ⟨G.symm uv, by linarith only [far]⟩, W_symm]
+--- a/OAI/Geometry/PlaneColoring/Sea/Ports.lean
++++ b/OAI/Geometry/PlaneColoring/Sea/Ports.lean
+@@ -153,13 +153,13 @@
+   if h : G.Has u b then G.mkPort u b h else default
+ 
+ lemma at_port {b} (h : G.Has u b) : G.At u (G.port u b) := by
+-  rw [port, dite_eq_left h]
++  rw [port, dif_pos h]
+   exact ⟨rfl,h,rfl⟩
+ 
+ lemma port_eq (P : G.Patch) (hu : P.hit u) (hv : P.hit v) (l : G.lab u = G.lab v)
+     {b} (hb : b ∈ P.pal) (eu : G.Has u b) (ev : G.Has v b) :
+     G.port u b = G.port v b := by
+-  rw [port, dite_eq_left eu, port, dite_eq_left ev]
++  rw [port, dif_pos eu, port, dif_pos ev]
+   exact Port.ext l rfl (P.agree _ _ hu hv l _ hb eu ev)
+ 
+ private theorem uniqueVal {I Y : Type*} [Inhabited Y] (p : I → Prop) (f : I → Y)
+--- a/OAI/Geometry/PlaneColoring/Sea/ProductCocycle.lean
++++ b/OAI/Geometry/PlaneColoring/Sea/ProductCocycle.lean
+@@ -149,9 +149,9 @@
+       if G.label u = G.label x ∧ G.label v = G.label y then G.β u x else 0 := by
+   by_cases h : G.label u = G.label x
+   · by_cases j : G.label v = G.label y
+-    · rw [ite_eq_left ⟨h,j⟩, h, j, CharTwo.add_cancel_right, mul_one]
+-    · rw [ite_eq_right (fun a => j a.2), ← h, cw_diff _ _ _ tu tv ty d (h ▸ k) j, mul_zero]
+-  · rw [ite_eq_right (fun a => h a.1), G.zero h, zero_mul]
++    · rw [if_pos ⟨h,j⟩, h, j, CharTwo.add_cancel_right, mul_one]
++    · rw [if_neg (fun a => j a.2), ← h, cw_diff _ _ _ tu tv ty d (h ▸ k) j, mul_zero]
++  · rw [if_neg (fun a => h a.1), G.zero h, zero_mul]
+ 
+ private lemma corners
+     (e : G.link u v) (k : G.link x y)
+@@ -161,8 +161,8 @@
+     G.β v y * (1 + cw (G.label v) (G.label u) + cw (G.label y) (G.label x)) := by
+   rw [G.corner tu tv ty d l, G.corner tv tu tx d.symm l.symm]
+   split
+-  · rename_i h; rw [ite_eq_left h.symm]; exact G.rule e k h.1 h.2
+-  · rename_i h; rw [ite_eq_right (fun a => h a.symm)]
++  · rename_i h; rw [if_pos h.symm]; exact G.rule e k h.1 h.2
++  · rename_i h; rw [if_neg (fun a => h a.symm)]
+ 
+ lemma square (e : G.link u v) (k : G.link x y)
+     (tu : G.T u) (tv : G.T v) (tx : G.T x) (ty : G.T y) :
+--- a/OAI/Geometry/PlaneColoring/Sixfold/Cut/Bits.lean
++++ b/OAI/Geometry/PlaneColoring/Sixfold/Cut/Bits.lean
+@@ -94,8 +94,8 @@
+ lemma angle_surjective : Function.Surjective s.angle := by
+   intro t
+   by_cases h : s.rev = true
+-  · exact ⟨s.offset.val - t, by rw [angle, ite_eq_left h]; abel⟩
+-  · exact ⟨t - s.offset.val, by rw [angle, ite_eq_right h]; abel⟩
++  · exact ⟨s.offset.val - t, by rw [angle, if_pos h]; abel⟩
++  · exact ⟨t - s.offset.val, by rw [angle, if_neg h]; abel⟩
+ 
+ /-! ### Packed action -/
+ 
+--- a/OAI/Geometry/PlaneColoring/Sixfold/Cut/PackedSlots.lean
++++ b/OAI/Geometry/PlaneColoring/Sixfold/Cut/PackedSlots.lean
+@@ -71,7 +71,7 @@
+     simp (disch := omega) only [slots, ZMod.val_zero, show (1 : Hex).val = 1 from rfl,
+       show (2 : Hex).val = 2 from rfl, show (3 : Hex).val = 3 from rfl,
+       show (4 : Hex).val = 4 from rfl, show (5 : Hex).val = 5 from rfl,
+-      BitVec.getLsbD_append, ite_eq_left, ite_eq_right]
++      BitVec.getLsbD_append, if_pos, if_neg]
+     congr 1; omega
+ 
+ lemma slots_ext {x y : Slots n} (h : ∀ i, slot x i = slot y i) : x = y := by
+--- a/OAI/Geometry/PlaneColoring/Skeleton/OrbitCenter.lean
++++ b/OAI/Geometry/PlaneColoring/Skeleton/OrbitCenter.lean
+@@ -120,12 +120,12 @@
+     have hb := left_ne_zero_of_mul h
+     have hq := S.row_block hp hc hb
+     rw [S.B_block hp hq hc] at hb
+-    exact Finset.mem_erase.mpr ⟨fun he => hb (ite_eq_right (not_not.mpr he)), hq⟩
++    exact Finset.mem_erase.mpr ⟨fun he => hb (if_neg (not_not.mpr he)), hq⟩
+   rw [finsum_eq_sum_of_support_subset _ hs,
+     ← Finset.sum_erase_eq_sub (S.opposite_mem hp), Finset.mul_sum]
+   refine Finset.sum_congr rfl fun q h => ?_
+   obtain ⟨hne,hq⟩ := Finset.mem_erase.mp h
+-  rw [S.B_block hp hq hc, ite_eq_left hne, one_mul, S.m_block hq hc hh]
++  rw [S.B_block hp hq hc, if_pos hne, one_mul, S.m_block hq hc hh]
+ 
+ lemma block_law (hx : S.board.Clear t x) (hp : p ∈ S.block x.g c)
+     (hc : S.Center c) (hh : S.Coherent x.g c) :
+@@ -192,11 +192,11 @@
+     exact ne_of_gt (one_lt_pow₀ hd' (by decide))
+   obtain ⟨p,hp⟩ := Finset.card_pos.mp (Nat.lt_trans (by decide) hsize)
+   let x : Signal S.Port := ⟨g,fun q => if q ∈ S.block g c then 1 else 0⟩
+-  have hx (q) (hq : q ∈ S.block g c) : x.f q = 1 := ite_eq_left hq
++  have hx (q) (hq : q ∈ S.block g c) : x.f q = 1 := if_pos hq
+   refine ⟨t,x,p,ht', S.clear_of_block hc hh ht ?_ ?_,
+     by rw [hx p hp]; exact one_ne_zero, (S.mem_block.mp hp).1.symm ▸ hc⟩
+   · intro q hq
+-    exact by_contra fun hn => hq (ite_eq_right hn)
++    exact by_contra fun hn => hq (if_neg hn)
+   · intro q hq
+     change _ = S.sign g c * ((∑ q ∈ S.block g c, x.f q) - x.f (S.opposite q))
+     rw [hx q hq, hx _ (S.opposite_mem hq), mul_one,
+@@ -233,7 +233,7 @@
+     S.board.Clear (S.sign g p.base) (S.spike g p) := by
+   refine S.clear_of_block hc hh (S.sign_ne _ _) ?_ ?_
+   · intro q hq
+-    have he : q = p := by_contra fun h => hq (ite_eq_right h)
++    have he : q = p := by_contra fun h => hq (if_neg h)
+     exact he.symm ▸ S.mem_block.mpr ⟨rfl,hp⟩
+   · intro q hq
+     exact congrArg (S.sign g p.base * ·) (S.block_sub hs hc hh hq _).symm
+--- a/OAI/Geometry/PlaneColoring/Skeleton/OrbitFan.lean
++++ b/OAI/Geometry/PlaneColoring/Skeleton/OrbitFan.lean
+@@ -101,12 +101,12 @@
+ 
+ lemma motion_next (hv : S.Adj c v) :
+     S.motion c (S.color v) (S.color (S.turn c v)) v = S.turn c v := by
+-  rw [motion, ite_eq_left]
++  rw [motion, if_pos]
+   exact ⟨v, hv, rfl, rfl⟩
+ 
+ lemma motion_prev (hc : S.Center c) (hv : S.Adj c v) :
+     S.motion c (S.color (S.turn c v)) (S.color v) (S.turn c v) = v := by
+-  rw [motion, ite_eq_right, Equiv.symm_apply_apply]
++  rw [motion, if_neg, Equiv.symm_apply_apply]
+   exact S.not_forward_swap hc ⟨v, hv, rfl, rfl⟩
+ 
+ lemma motion_face {f} (hc : S.Center c) (hi : S.Inc f c)
+@@ -246,11 +246,11 @@
+   unfold motion at hm
+   split at hm
+   · rename_i h
+-    rw [ite_eq_left h, ite_eq_left h, S.fan_colors hc hv, hm, hl, he]
++    rw [if_pos h, if_pos h, S.fan_colors hc hv, hm, hl, he]
+     exact ⟨rfl, (S.fan_wt hc hv).1⟩
+   · rename_i h
+     have ha := S.prev_adj.mpr hv
+-    rw [ite_eq_right h, ite_eq_right h, S.fan_colors hc ha, Equiv.apply_symm_apply, hm, hl, he]
++    rw [if_neg h, if_neg h, S.fan_colors hc ha, Equiv.apply_symm_apply, hm, hl, he]
+     constructor
+     · rw [Finset.pair_comm]
+     · simpa only [Equiv.apply_symm_apply] using (S.fan_wt hc ha).2
+@@ -268,12 +268,12 @@
+   · have : S.color (S.turn c v) = g.link 1 := by
+       symm
+       simpa [hl, hne, g.ne'] using hm
+-    rw [fanPlus, ite_eq_left]
++    rw [fanPlus, if_pos]
+     exact ⟨v, hu, hl, this⟩
+   · have : S.color u = g.link 1 := by
+       symm
+       simpa [hl, hne, g.ne'] using hm
+-    rw [fanPlus, ite_eq_right, Equiv.symm_apply_apply]
++    rw [fanPlus, if_neg, Equiv.symm_apply_apply]
+     exact S.not_forward_swap hc ⟨u, hu, this, hl⟩
+ 
+ /-- Signed weight at a spoke at a coherent center, towards the current
+@@ -283,7 +283,7 @@
+     ∑ᶠ f, (if S.colors f = g.tri plus then S.wt f c v else 0) = S.sign g c := by
+   rw [finsum_eq_single _ (fanPlus S g c v)]
+   · have h := fanPlus_info S hc he hh hv hl
+-    rw [ite_eq_left h.1, h.2]
++    rw [if_pos h.1, h.2]
+   intro f hne
+   split
+   · rename_i hf
+--- a/OAI/Geometry/PlaneColoring/Skeleton/OrbitSeparation.lean
++++ b/OAI/Geometry/PlaneColoring/Skeleton/OrbitSeparation.lean
+@@ -113,7 +113,7 @@
+   obtain ⟨r,hl,_⟩ := S.exists_link hpo (p.adj hc) (hpo.slot hc) (fun _ => rfl)
+   have ht : S.Test z.g p r := ez.symm ▸ S.link_test hl
+   have hr : r ≠ q := fun he => S.no_center hc hl.adj (he.symm ▸ hd)
+-  have hzero : z'.f r = 0 := ite_eq_right hr
++  have hzero : z'.f r = 0 := if_neg hr
+   rw [hz.agree ht, iz, hzero, mul_zero, mul_zero] at hne
+   exact hne rfl
+ 
+--- a/OAI/Geometry/PlaneColoring/Skeleton/OrbitWeight.lean
++++ b/OAI/Geometry/PlaneColoring/Skeleton/OrbitWeight.lean
+@@ -84,7 +84,7 @@
+       S.raw g f p q = S.towards f p.base (g.link 0) q.base := by
+     have hl := (S.raw_ne.mp h).1
+     have he : S.color q.base = g.link 0 := hl.right.base
+-    rw [raw, ite_eq_left hl, towards, ite_eq_left he]
++    rw [raw, if_pos hl, towards, if_pos he]
+   unfold row
+   rw [← finsum_mem_support, ← finsum_mem_support (S.towards _ _ _)]
+   refine finsum_mem_eq_of_bijOn Port.base ⟨?_,?_,?_⟩ (fun _ => hr)
+@@ -101,7 +101,7 @@
+ lemma row_center (hp : S.Ok g p) (hc : S.Center p.base) :
+     S.row g f p = S.wt f p.base p.slot := by
+   obtain ⟨q,hl,he⟩ := S.exists_link hp (p.adj hc) (hp.slot hc) (fun _ => rfl)
+-  rw [row, finsum_eq_single _ q, raw, ite_eq_left hl, he]
++  rw [row, finsum_eq_single _ q, raw, if_pos hl, he]
+   intro r hne
+   by_contra h
+   have hl' := (S.raw_ne.mp h).1
+--- a/OAI/Geometry/PlaneColoring/SkeletonCenters.lean
++++ b/OAI/Geometry/PlaneColoring/SkeletonCenters.lean
+@@ -52,7 +52,7 @@
+       · exact ⟨A.occurs_corner _ _,(A.edge_symm cu).2⟩
+   · have last := A.net_single j single (i+2)
+     rw [cyc] at last
+-    simp only [wt, ite_eq_left h.2, A.net_single j single i, true_and]
++    simp only [wt, if_pos h.2, A.net_single j single i, true_and]
+     rw [A.net_anti,last]
+ 
+ theorem edge_at {c v f} (h : A.CenterS c) (hc : A.Inc f c) (hv : A.Inc f v) (hne : c ≠ v) :
+@@ -86,12 +86,12 @@
+   have src : A.corner _ _ = c := A.arrow_src h
+   have tgt : A.corner _ _ = v := A.arrow_tgt h
+   have fan := A.onFan (A.arrow h).1 (A.arrow h).2 (by rw [src]; exact h.1)
+-  rw [turn, dite_eq_left h]
++  rw [turn, dif_pos h]
+   rwa [src,tgt] at fan
+ 
+ theorem face_fan (df) {c v} (h : A.Ray c v) :
+     A.OnFan c v (A.turn c v) (A.face df c v) := by
+-  rw [face, dite_eq_left h]
++  rw [face, dif_pos h]
+   exact A.arrow_fan h
+ 
+ theorem turn_neighbor {c v} (h : A.Ray c v) : A.Edge v (A.turn c v) :=
+@@ -147,7 +147,7 @@
+ 
+ theorem turn_tip (s : A.Stable R.hub) (i) :
+     A.turn R.hub (R.tip i) = R.tip (i+1) := by
+-  rw [Atlas.turn, dite_eq_left (R.ray s i)]
++  rw [Atlas.turn, dif_pos (R.ray s i)]
+   exact R.third (A.arrow_src _) (A.arrow_tgt _)
+ 
+ theorem rim (s : A.Stable R.hub) (i) : A.Edge (R.tip i) (R.tip (i+1)) := by
+@@ -166,7 +166,7 @@
+   refine ⟨i,fan,fun df => ?_⟩
+   have eq : A.arrow (R.ray s i) = (j,k) :=
+     (R.oriented i).unique ⟨A.arrow_src _,A.arrow_tgt _⟩ ⟨e,tgt⟩
+-  rw [Atlas.face,dite_eq_left (R.ray s i),eq]
++  rw [Atlas.face,dif_pos (R.ray s i),eq]
+ 
+ theorem turn_eq (s : A.Stable R.hub) (i j) :
+     A.turn R.hub (R.tip i) = A.turn R.hub (R.tip j) ↔ R.tip i = R.tip j := by
+@@ -201,7 +201,7 @@
+     simp [R.label_tip,R.star.spoke_color_add_n]
+   have far : ∃ w, A.FarTip R.hub (R.tip i) w :=
+     ⟨_,R.ray s _,(R.ray s _).2,eq,(R.oppose eq).mpr rfl⟩
+-  rw [Atlas.opp,dite_eq_left far]
++  rw [Atlas.opp,dif_pos far]
+   obtain ⟨_,l,e,no⟩ := far.choose_spec
+   obtain ⟨j,hj⟩ := R.index l
+   rw [← hj] at e no ⊢
+--- a/OAI/Geometry/PlaneColoring/Tiles/Cone.lean
++++ b/OAI/Geometry/PlaneColoring/Tiles/Cone.lean
+@@ -70,17 +70,17 @@
+   · refine ⟨m, ⟨by omega,le_rfl⟩, ?_⟩
+     intro k hk
+     rcases hk.2 (by simp) with ⟨e,hle⟩|⟨e,hge⟩
+-    · rwa [ite_eq_left hle]
++    · rwa [if_pos hle]
+     rcases lt_or_eq_of_le hge with hlt|rfl
+-    · rwa [ite_eq_right hlt.not_ge]
+-    · rwa [ite_eq_left le_rfl]
++    · rwa [if_neg hlt.not_ge]
++    · rwa [if_pos le_rfl]
+   · refine ⟨m-1, ⟨le_rfl,by omega⟩, ?_⟩
+     intro k hk
+     rcases hk.2 (by simp) with ⟨e,hle⟩|⟨e,hge⟩
+     · have : k < m := lt_of_le_of_ne hle (by rintro rfl; exact h e)
+-      rwa [ite_eq_left (by omega)]
++      rwa [if_pos (by omega)]
+     · change m ≤ k at hge
+-      rwa [ite_eq_right (by omega)]
++      rwa [if_neg (by omega)]
+ 
+ private lemma sampling {G : Face → Prop} (near : ∀ i ∈ Set.Icc (m-1) m, G (top i n))
+     (cl : c ≠ l) (cr : c ≠ r) (lr : l ≠ r)
+@@ -98,8 +98,8 @@
+   refine ⟨top d n, ⟨near _ hd, ?_⟩, ?_⟩
+   · have e1 := hl _ (near _ hd)
+     have e0 := hr _ (near _ hd)
+-    rw [ite_eq_left le_rfl] at e1
+-    rw [ite_eq_right (by omega)] at e0
++    rw [if_pos le_rfl] at e1
++    rw [if_neg (by omega)] at e0
+     have e2 := (hp _ (near _ hd) 2).1 (by rw [top_sw])
+     intro i j
+     fin_cases i <;> fin_cases j <;> simp [e0,e1,e2,cl,cr,lr,Ne.symm cl,Ne.symm cr,Ne.symm lr]
+--- a/OAI/Geometry/PlaneColoring/Tiles/Snapshot/Junction.lean
++++ b/OAI/Geometry/PlaneColoring/Tiles/Snapshot/Junction.lean
+@@ -85,7 +85,7 @@
+ 
+ theorem wit_range (j : S.J) : range (S.wit j) = C.pal (S.site j.1) := by
+   apply (C.pal_finite _).eq_of_subset_of_encard_le' (range_subset_iff.mpr (S.wit_mem j))
+-  rw [(S.wit_inj j).encard_range]
++  refine le_trans ?_ (S.wit_inj j).encard_range
+   simpa using C.card (S.site j.1)
+ 
+ theorem corner_unique {x} (hx : Corner C x) : ∃! j : S.J, S.site j.1 = x := by
+--- a/OAI/Geometry/PlaneColoring/Tiles/Snapshot/Mark.lean
++++ b/OAI/Geometry/PlaneColoring/Tiles/Snapshot/Mark.lean
+@@ -123,7 +123,7 @@
+ 
+ theorem tag_system (h : Track (S.start d) p) : S.tag p = S.systemMark (S.sys d.1) := by
+   have hx : ∃ d, Track (S.start d) p := ⟨_,h⟩
+-  rw [tag, dite_eq_left hx, S.start_unique (hx.choose_spec.trans h.symm)]
++  rw [tag, dif_pos hx, S.start_unique (hx.choose_spec.trans h.symm)]
+ 
+ theorem tag_tail (p : S.Contact) : p.tail ∈ (S.tag p).support := by
+   unfold tag
+@@ -137,7 +137,7 @@
+     rw [tag_system hd, tag_system (hd.trans h)]
+   have hq : ¬∃ d, Track (S.start d) q := by
+     rintro ⟨_,hd⟩; exact hp ⟨_, hd.trans h.symm⟩
+-  rw [tag, dite_eq_right hp, tag, dite_eq_right hq]
++  rw [tag, dif_neg hp, tag, dif_neg hq]
+   exact Mark.ext (by simp only [pairMark,h.tail,h.head])
+     (by simp only [pairMark,h.tail,h.head])
+ 
+@@ -154,7 +154,7 @@
+     rw [tag_system hd.rev_start, tag_system hd, S.sys_back d hn]
+   have h' : ¬∃ d, Track (S.start d) p.rev := by
+     rintro ⟨_,hd⟩; exact h ⟨_,hd.rev_start⟩
+-  rw [tag, dite_eq_right h', tag, dite_eq_right h]
++  rw [tag, dif_neg h', tag, dif_neg h]
+   apply Mark.ext
+   · exact Finset.pair_comm ..
+   · ext; exact or_comm
+@@ -189,14 +189,14 @@
+ def mark (v w : V) : S.Mark :=
+   open Classical in if h : S.Gap v w then S.tag h.contact else S.blank
+ 
+-theorem mark_gap (h : S.Gap v w) : S.mark v w = S.tag h.contact := dite_eq_left h
++theorem mark_gap (h : S.Gap v w) : S.mark v w = S.tag h.contact := dif_pos h
+ 
+ theorem mark_symm (v w) : S.mark v w = S.mark w v := by
+   by_cases h : S.Gap v w
+   · rw [S.mark_gap h, S.mark_gap h.symm]
+     exact (tag_rev (p := h.contact) h.2.2).symm
+   have h' : ¬ S.Gap w v := fun g => h g.symm
+-  rw [mark, dite_eq_right h, mark, dite_eq_right h']
++  rw [mark, dif_neg h, mark, dif_neg h']
+ 
+ theorem mark_support (h : S.Gap v w) :
+     v ∈ (S.mark v w).support ∧ w ∈ (S.mark v w).support := by
+--- a/OAI/Geometry/PlaneColoring/Tiles/Snapshot/Query.lean
++++ b/OAI/Geometry/PlaneColoring/Tiles/Snapshot/Query.lean
+@@ -52,7 +52,7 @@
+ theorem query_eq {i} (h : P.color s = S.label (S.region j i)) :
+     S.query j s = S.B.b s (S.wit j i) := by
+   have hh : ∃ i, P.color s = S.label (S.region j i) := ⟨_, h⟩
+-  rw [query, dite_eq_left hh, S.color_inj _ (hh.choose_spec.symm.trans h)]
++  rw [query, dif_pos hh, S.color_inj _ (hh.choose_spec.symm.trans h)]
+ 
+ theorem query_wit {i r} (h : S.label (S.region j i) = S.label (S.region k r)) :
+     S.query k (S.wit j i) = S.B.b (S.wit j i) (S.wit k r) :=
+--- a/OAI/Geometry/PlaneColoring/Transfer/EquivariantRecoloring.lean
++++ b/OAI/Geometry/PlaneColoring/Transfer/EquivariantRecoloring.lean
+@@ -72,12 +72,12 @@
+ 
+ variable {c : ℂ → Fin 6} {n : ℕ} {x : ℂ}
+ 
+-lemma recolour_off (hx : x ∉ zone n) : recolour n c x = c x := ite_eq_right hx
++lemma recolour_off (hx : x ∉ zone n) : recolour n c x = c x := if_neg hx
+ 
+ lemma recolour_alt (hx : x ∈ zone n) (ha : Alternative c (target n) x) :
+     target n ≠ recolour n c x := by
+   unfold Alternative at ha
+-  rw [recolour, ite_eq_left hx, select, dite_eq_left ha]
++  rw [recolour, if_pos hx, select, dif_pos ha]
+   exact ha.choose_spec.1
+ 
+ lemma recolour_available (n : ℕ) (ha : Available c (c x) x) :
+--- a/OAI/Geometry/PlaneColoring/Transfer/RegularCoverOfField.lean
++++ b/OAI/Geometry/PlaneColoring/Transfer/RegularCoverOfField.lean
+@@ -147,13 +147,13 @@
+     simp only [ofPred_exists, ofPred_and]
+     exact MeasurableSet.iUnion fun _ =>
+       (measurableSet_setOfPred.mpr measurable_const).inter (measurableSet_piece hC i _)
+-  refine ⟨⟨μ.map F, inferInstance⟩, ?_⟩
++  refine ⟨⟨μ.map F, Measure.isProbabilityMeasure_map hF.aemeasurable⟩, ?_⟩
+   intro z
+   have hmz := (Cover.continuous_shift (Site.vec z)).measurable
+   refine ⟨hmz, ?_⟩
+   have he : (fun H : Cover => H.shift (Site.vec z)) ∘ F =ᵐ[μ] F ∘ T z := by
+     filter_upwards [hw, (hT z).quasiMeasurePreserving.ae hw] with a ha ha'
+-    simp only [Function.comp_apply, F, dite_eq_left ha, dite_eq_left ha']
++    simp only [Function.comp_apply, F, dif_pos ha, dif_pos ha']
+     refine Cover.ext fun i => Set.ext fun x => ?_
+     exact (region_shift (hm a) (hm _) (hs z a) i x).symm
+   change (μ.map F).map _ = μ.map F
+--- a/OAI/Geometry/PlaneColoring/Transfer/StationaryLabelField.lean
++++ b/OAI/Geometry/PlaneColoring/Transfer/StationaryLabelField.lean
+@@ -40,7 +40,7 @@
+   have he (x) : ∀ᵐ a ∂μ, D a x = C a x := by
+     have h : ∀ᵐ a ∂μ, ok a x :=
+       ae_all_iff.mpr fun z => by simpa using hs z (x - Site.vec z)
+-    exact h.mono fun _ ha => ite_eq_left ha
++    exact h.mono fun _ ha => if_pos ha
+   have hcov (a x z) (h : ok a (x + Site.vec z)) :
+       ok (T z a) x ∧ C (T z a) x = C a (x + Site.vec z) := by
+     have hz := h z
+@@ -65,13 +65,13 @@
+     unfold D
+     by_cases h : ok a (x + Site.vec z)
+     · obtain ⟨h₁,h₂⟩ := hcov a x z h
+-      rw [ite_eq_left h₁, ite_eq_left h]
++      rw [if_pos h₁, if_pos h]
+       exact h₂
+     · have h' : ¬ok (T z a) x := by
+         intro h'
+         have h'' := (hcov (T z a) (x + Site.vec z) (-z) (by simpa using h')).1
+         exact h (by simpa [hadd,hzero] using h'')
+-      rw [ite_eq_right h', ite_eq_right h]
++      rw [if_neg h', if_neg h]
+ 
+ open OAI.PlaneFiveColor.LabelModel OAI.PlaneFiveColor.Spectral
+ open OAI.EuclideanFiveColor OAI.EuclideanFiveColor.ContinuousVectors
+--- a/OAI/Geometry/PlaneColoring/Wall/CarrierGlobal.lean
++++ b/OAI/Geometry/PlaneColoring/Wall/CarrierGlobal.lean
+@@ -95,11 +95,11 @@
+   choose C hC using chart
+   let f (x) := if hx : x ∈ sing then (C x hx).hood else ∅
+   obtain ⟨U,hcov,hdj,hlf,hU⟩ := hd.patch hc (f := f)
+-    (fun x hx => by simpa only [f,dite_eq_left hx] using hC x hx)
++    (fun x hx => by simpa only [f,dif_pos hx] using hC x hx)
+   have hs (i : U) : ∃ p : Swatch sing bad lit guard ε, p.zone = i.val := by
+     obtain ⟨hop,hk,x,hx,hsub⟩ := hU i i.prop
+     exact (C x hx).swatch closed hx (mem_of_mem_nhds (hC x hx)) hε hop hk
+-      (by simpa only [f,dite_eq_left hx] using hsub)
++      (by simpa only [f,dif_pos hx] using hsub)
+   choose p hp using hs
+   refine ⟨⟨hε,U,p,?_,?_,?_⟩⟩
+   · intro x hx
+--- a/OAI/Geometry/PlaneColoring/Words/Plot.lean
++++ b/OAI/Geometry/PlaneColoring/Words/Plot.lean
+@@ -1,5 +1,5 @@
+ module
+-import Mathlib.Topology.Algebra.Group.Order
++import Mathlib.Topology.Algebra.Order.Group
+ public import Mathlib.Topology.Algebra.Order.Field
+ public import Mathlib.Topology.Instances.Real.Lemmas
+ public import Mathlib.Tactic.Linarith
+--- a/OAI/MeasureTheory/CompactFactors/AlgebraModels.lean
++++ b/OAI/MeasureTheory/CompactFactors/AlgebraModels.lean
+@@ -184,7 +184,7 @@
+     (κ ∘ₘ ν).map q = ν := by
+   have he := congrArg Measure.fst (graph_mixture ν κ q hq hf)
+   change ((κ ∘ₘ ν).map (fun x => (q x,id x))).fst = (ν ⊗ₘ κ).fst at he
+-  simpa only [Measure.fst_map_prodMk hq measurable_id, Measure.fst_compProd] using he
++  simpa only [Measure.fst_map_prodMk measurable_id, Measure.fst_compProd] using he
+ 
+ variable [StandardBorelSpace X] [Nonempty X] [StandardBorelSpace Y] [Nonempty Y]
+ variable (μ : Measure X) [IsProbabilityMeasure μ] (q : X → Y) (hq : Measurable q)
+--- a/OAI/MeasureTheory/CompactFactors/Amenability.lean
++++ b/OAI/MeasureTheory/CompactFactors/Amenability.lean
+@@ -386,7 +386,7 @@
+       rw [hf g] at ha
+       exact ha.symm.mono (fun x hx =>
+         propext (show f (g +ᵥ x) ∈ A ↔ f x ∈ A by change f (g +ᵥ x) = f x at hx; rw [hx])))
+-  exact eventuallyEmptyOrUniv_iff.mp this
++  exact eventuallyConst_set.mp this
+ 
+ lemma inner_fixed_zero (v : Lp E 2 μ)
+     (hv : ∫ x, v x ∂μ = 0) (w : Lp E 2 μ) (hw : ∀ g : G, action μ g w = w) :
+--- a/OAI/MeasureTheory/CompactFactors/Approximation.lean
++++ b/OAI/MeasureTheory/CompactFactors/Approximation.lean
+@@ -104,7 +104,7 @@
+       κ y = (m : ℝ≥0∞)⁻¹ • ∑ i, Measure.dirac (g i) then h.choose else fun _ => Classical.choice inferInstance
+   refine ⟨m, hm, g, ?_⟩
+   filter_upwards [hlist] with y hy
+-  simpa only [g, dite_eq_left hy] using hy.choose_spec
++  simpa only [g, dif_pos hy] using hy.choose_spec
+ 
+ end EuclideanFiveColor.UniformEnumeration
+ 
+@@ -206,7 +206,7 @@
+   let e : Fin (Fintype.card I) ≃ I := (Fintype.equivFin I).symm
+   let V : I → Y → Fin m → ℂ := fun s y => Pi.single s.1 (Hf s.1 s.2 y)
+   have hV (s : I) : Measurable (V s) := by
+-    apply Measurable.of_eval
++    apply measurable_pi_iff.mpr
+     intro j
+     by_cases h : s.1 = j
+     · subst j
+@@ -238,7 +238,7 @@
+       exact ((norm_le_pi_norm (a (e i).1 w) (e i).2).trans (hab (e i).1 w)).trans
+         (Finset.single_le_sum (fun j _ => hB j) (Finset.mem_univ _))
+     have ham' : Measurable (fun w i => a' w (e i)) := by
+-      apply Measurable.of_eval
++      apply measurable_pi_iff.mpr
+       intro i
+       exact (measurable_pi_iff.mp (ham (e i).1)) (e i).2
+     let A : Y → Fin m → ℂ := fun y => ∑ s : I, a' (q y) s • V s y
+@@ -248,7 +248,7 @@
+       rw [Fintype.sum_sigma]
+       simp [a', V, Pi.single_apply]
+     have hAm : Measurable A := by
+-      apply Measurable.of_eval
++      apply measurable_pi_iff.mpr
+       intro j
+       simp_rw [hAeq]
+       exact Finset.measurable_sum _ (fun i _ => ((measurable_pi_iff.mp (ham j)) i |>.comp hq).mul (hHm j i))
+@@ -317,6 +317,7 @@
+   have he := KernelSupport.condDistrib_equivariant μ b p hb hp
+     (MeasurableEquiv.smul k) (MeasurableEquiv.smul k) (fun d : D => k • d)
+     (measurable_const_smul k) (measurePreserving_smul k μ) (hpe k) (hbe k)
++  let : IsProbabilityMeasure (μ.map p) := Measure.isProbabilityMeasure_map hp.aemeasurable
+   exact DifferenceInvariant.invariant (μ.map p) (condDistrib b p μ)
+     (fun y : Y => k • y) (KernelSupport.factor_smul_preserving μ p hp hpe k)
+     (scalarHom (kCoeff k)) (measurable_const_smul k) he
+@@ -351,10 +352,11 @@
+   have hHbound : ∀ y, ‖H y‖ ≤ max A 0 := by
+     intro y
+     by_cases hy : ‖H₀ y‖ ≤ max A 0
+-    · simpa only [H, ite_eq_left hy] using hy
+-    · simp only [H, ite_eq_right hy, norm_zero]
++    · simpa only [H, if_pos hy] using hy
++    · simp only [H, if_neg hy, norm_zero]
+       exact le_max_right _ _
+-  have hHeq : H =ᵐ[μ.map p] H₀ := hHB.mono fun y hy => ite_eq_left hy
++  have hHeq : H =ᵐ[μ.map p] H₀ := hHB.mono fun y hy => if_pos hy
++  let : IsProbabilityMeasure (μ.map p) := Measure.isProbabilityMeasure_map hp.aemeasurable
+   have hv := CompactApproximation.vector_of_scalar (μ.map p) q hq hc
+   intro γ hγ
+   obtain ⟨r, B, C, Hf, hB, hC, _hHm, hHf, ha⟩ := hv m H hH ⟨max A 0, hHbound⟩ γ hγ
+@@ -405,6 +407,7 @@
+   have hpos : 0 < RelativeCenters.differenceLaw (μ.map p) (condDistrib d p μ) C :=
+     pos_iff_ne_zero.mpr hn
+   obtain ⟨b, hb, hbe, hbw, a, ha, hf⟩ := exact_finite_center_reduction μ d p hd hp hde hpe hwild hpos
++  let : IsProbabilityMeasure (μ.map p) := Measure.isProbabilityMeasure_map hp.aemeasurable
+   obtain ⟨m, hm, g, hg⟩ := UniformEnumeration.constant_uniform_lists (μ.map p)
+     (condDistrib b p μ) a ha (hf.mono fun y ⟨S, hS, hSa, hSupp, hcS, _⟩ =>
+       ⟨S, hS, hSa, hSupp, hcS⟩)
+--- a/OAI/MeasureTheory/CompactFactors/Centers.lean
++++ b/OAI/MeasureTheory/CompactFactors/Centers.lean
+@@ -351,7 +351,7 @@
+   exact integral_sub (integrable_kernel _ _) (integrable_kernel _ _)
+ 
+ theorem center_translate (μ : ProbabilityMeasure ℂ) (v : ℂ) :
+-    center (μ.map (fun point => point + v)) = center μ + v := by
++    center (μ.map (continuous_id.add_const v).aemeasurable) = center μ + v := by
+   apply Eq.symm
+   apply center_unique
+   intro t
+@@ -372,7 +372,7 @@
+   simp only [kernel_orthogonal, objective]
+ 
+ theorem center_orthogonal (μ : ProbabilityMeasure ℂ) (O : ℂ ≃ₗᵢ[ℝ] ℂ) :
+-    center (μ.map O) = O (center μ) := by
++    center (μ.map O.continuous.aemeasurable) = O (center μ) := by
+   apply Eq.symm
+   apply center_unique
+   intro t
+@@ -502,7 +502,7 @@
+     letI : IsProbabilityMeasure ((μ : Measure G)[|e.coset z]) :=
+       cond_isProbabilityMeasure h
+     ⟨((μ : Measure G)[|e.coset z]).map (fun d => e.coordinate (d / z)),
+-      inferInstance⟩
++      Measure.isProbabilityMeasure_map (e.measurable_coordinate.comp (measurable_id.div_const z)).aemeasurable⟩
+ 
+ theorem frequencyLaw_measure (μ : ProbabilityMeasure G) (z : G) :
+     (e.frequencyLaw μ z : Measure ℂ) =
+@@ -511,8 +511,6 @@
+   split_ifs with h
+   · simp [frequencyLaw, h]
+   · simp [frequencyLaw, h, ProbabilityTheory.cond, frequencyMeasure]
+-    exact Measure.map_smul ((μ : Measure G) (e.coset z))⁻¹
+-      (e.measurable_coordinate.comp (measurable_id.div_const z)).aemeasurable
+ 
+ theorem measurable_frequencyLaw :
+     Measurable (fun p : ProbabilityMeasure G × G => e.frequencyLaw p.1 p.2) := by
+@@ -561,14 +559,14 @@
+ theorem frequencyLaw_shift (μ : ProbabilityMeasure G) (z : G) (v : ℂ)
+     (h : (μ : Measure G) (e.coset z) ≠ 0) :
+     e.frequencyLaw μ (z * e.j v) =
+-      (e.frequencyLaw μ z).map (fun point => point + -v) := by
++      (e.frequencyLaw μ z).map (continuous_id.add_const (-v)).aemeasurable := by
+   apply Subtype.ext
+   change (e.frequencyLaw μ (z * e.j v) : Measure ℂ) =
+     Measure.map (fun t => t + -v) (e.frequencyLaw μ z : Measure ℂ)
+   rw [e.frequencyLaw_measure, e.frequencyLaw_measure, e.coset_mul_j]
+-  simp only [ite_eq_right h]
++  simp only [if_neg h]
+   rw [Measure.map_smul ((μ : Measure G) (e.coset z))⁻¹
+-    (f := fun point : ℂ => point + -v) (continuous_id.add_const (-v)).aemeasurable,
++    _ (fun point : ℂ => point + -v),
+     ← e.frequencyMeasure_shift]
+ 
+ noncomputable def center (μ : ProbabilityMeasure G) (z : G) : G :=
+@@ -579,7 +577,6 @@
+   measurable_snd.mul (e.measurable_j.comp
+     (Location.measurable_center.comp e.measurable_frequencyLaw))
+ 
+-omit [MeasurableMul₂ G] [MeasurableInv G] in
+ theorem center_mem_coset (μ : ProbabilityMeasure G) (z : G) :
+     e.center μ z ∈ e.coset z := by
+   change z * e.j _ / z ∈ e.ordinary
+@@ -601,7 +598,6 @@
+   rw [he]
+   exact e.center_mul_j μ z v hz
+ 
+-omit [MeasurableMul₂ G] [MeasurableInv G] in
+ theorem quotient_center (μ : ProbabilityMeasure G) (z : G) :
+     (QuotientGroup.mk (e.center μ z) : G ⧸ e.ordinary) = QuotientGroup.mk z :=
+   QuotientGroup.eq_iff_div_mem.mpr (e.center_mem_coset μ z)
+@@ -616,7 +612,6 @@
+     rw [← e.quotient_center μ z', ← e.quotient_center μ z, h]
+   · exact e.center_eq_of_mem_coset μ hz
+ 
+-omit [MeasurableMul₂ G] [MeasurableInv G] in
+ theorem center_mem_ordinary_iff (μ : ProbabilityMeasure G) (z : G) :
+     e.center μ z ∈ e.ordinary ↔ z ∈ e.ordinary := by
+   rw [← QuotientGroup.eq_one_iff, e.quotient_center, QuotientGroup.eq_one_iff]
+@@ -680,22 +675,22 @@
+ include hT in
+ theorem frequencyLaw_equiv (μ : ProbabilityMeasure G) (z : G)
+     (hz : (μ : Measure G) (e.coset z) ≠ 0) :
+-    e.frequencyLaw (μ.map T) (T z) =
+-      (e.frequencyLaw μ z).map O := by
++    e.frequencyLaw (μ.map hT.aemeasurable) (T z) =
++      (e.frequencyLaw μ z).map O.continuous.aemeasurable := by
+   apply Subtype.ext
+-  change (e.frequencyLaw (μ.map T) (T z) : Measure ℂ) =
++  change (e.frequencyLaw (μ.map hT.aemeasurable) (T z) : Measure ℂ) =
+     Measure.map O (e.frequencyLaw μ z : Measure ℂ)
+   rw [e.frequencyLaw_measure, e.frequencyLaw_measure, ProbabilityMeasure.toMeasure_map,
+     Measure.map_apply hT (e.measurableSet_coset _), e.preimage_coset_equiv T O he,
+     ]
+-  simp only [ite_eq_right hz]
+-  rw [Measure.map_smul _ O.continuous.aemeasurable,
++  simp only [if_neg hz]
++  rw [Measure.map_smul _ _ O,
+     e.frequencyMeasure_equiv T O hT he]
+ 
+ include hT in
+ theorem center_equivariant (μ : ProbabilityMeasure G) (z : G)
+     (hz : (μ : Measure G) (e.coset z) ≠ 0) :
+-    e.center (μ.map T) (T z) = T (e.center μ z) := by
++    e.center (μ.map hT.aemeasurable) (T z) = T (e.center μ z) := by
+   rw [center, e.frequencyLaw_equiv T O hT he μ z hz, Location.center_orthogonal,
+     center, T.map_mul, he]
+ 
+--- a/OAI/MeasureTheory/CompactFactors/ConditionalLimits.lean
++++ b/OAI/MeasureTheory/CompactFactors/ConditionalLimits.lean
+@@ -93,7 +93,7 @@
+     (clip C ((ν[R j | ℱ n]) y) : ℂ) + Complex.I * (clip C ((ν[I j | ℱ n]) y) : ℂ)
+   have hHn (n : ℕ) : Measurable[ℱ n] (Hn n) := by
+     let : MeasurableSpace Y := ℱ n
+-    apply Measurable.of_eval
++    apply measurable_pi_iff.mpr
+     intro j
+     exact ((Complex.measurable_ofReal.comp ((continuous_clip C).measurable.comp
+       stronglyMeasurable_condExp.measurable))).add
+@@ -167,13 +167,13 @@
+   have hH₀ : Measurable H₀ := hH'.piecewise (measurableSet_le hH'.norm measurable_const) measurable_const
+   have hB₀ (z : Z n) : ‖H₀ z‖ ≤ 2*C := by
+     by_cases hz : ‖H' z‖ ≤ 2*C
+-    · simpa only [H₀, ite_eq_left hz] using hz
+-    · simp only [H₀, ite_eq_right hz, norm_zero]; positivity
++    · simpa only [H₀, if_pos hz] using hz
++    · simp only [H₀, if_neg hz, norm_zero]; positivity
+   have heq₀ (y : Y) : H₀ (p n y) = Hn n y := by
+     have hy := congrFun heq y
+     simp only [Function.comp_apply] at hy
+     have hb : ‖H' (p n y)‖ ≤ 2*C := hy ▸ hBn n y
+-    simpa only [H₀, ite_eq_left hb] using hy.symm
++    simpa only [H₀, if_pos hb] using hy.symm
+   refine ⟨n, H₀, hH₀, hB₀, ?_, ?_⟩
+   · simpa only [heq₀] using hint n
+   · simpa only [heq₀] using hn
+@@ -214,10 +214,10 @@
+   have hHbound : ∀ y, ‖H y‖ ≤ max A 0 := by
+     intro y
+     by_cases hy : ‖H₀ y‖ ≤ max A 0
+-    · simpa only [H, ite_eq_left hy] using hy
+-    · simp only [H, ite_eq_right hy, norm_zero]
++    · simpa only [H, if_pos hy] using hy
++    · simp only [H, if_neg hy, norm_zero]
+       exact le_max_right _ _
+-  exact ⟨H, hH, ⟨max A 0, le_max_right _ _, hHbound⟩, hHB.mono fun y hy => ite_eq_left hy⟩
++  exact ⟨H, hH, ⟨max A 0, le_max_right _ _, hHbound⟩, hHB.mono fun y hy => if_pos hy⟩
+ 
+ lemma finite_encoding_at_of_approximation
+     (μ : Measure X) [IsProbabilityMeasure μ] [SMulInvariantMeasure K X μ]
+@@ -230,7 +230,7 @@
+     (γ : ℝ) (ha : CompactApproximation.At (K := K) (μ.map p) q m H γ) :
+     FiniteEncodingApproximationAt μ p q b m γ := by
+   classical
+-  let : IsProbabilityMeasure (μ.map p) := inferInstance
++  let : IsProbabilityMeasure (μ.map p) := Measure.isProbabilityMeasure_map hp.aemeasurable
+   obtain ⟨r, B, C, Hf, hB, hC, _hHm, hHf, ha⟩ := ha
+   refine ⟨r, B, C, Hf, hB, hC, hHf, ?_⟩
+   intro k
+@@ -293,7 +293,7 @@
+         (condDistrib b ((q n ∘ v n) ∘ p) μ) C = 0) :
+     DifferenceFourier.differenceLaw (μ.map p) (condDistrib d p μ) C = 0 := by
+   classical
+-  let : IsProbabilityMeasure (μ.map p) := inferInstance
++  let : IsProbabilityMeasure (μ.map p) := Measure.isProbabilityMeasure_map hp.aemeasurable
+   by_contra hn
+   have hpos : 0 < RelativeCenters.differenceLaw (μ.map p) (condDistrib d p μ) C :=
+     pos_iff_ne_zero.mpr hn
+@@ -307,7 +307,7 @@
+   obtain ⟨H, hH, ⟨A, hA, hHB⟩, hHeq⟩ := bounded_phase_encoding μ p b m hm g hg
+   obtain ⟨n, H₀, hH₀, hH₀B, hi, he⟩ := LimitDensity.generated_factor_approximation
+     (μ.map p) v hv hmono hgen m H hH A hA hHB (γ/2) (by positivity)
+-  let : IsProbabilityMeasure ((μ.map p).map (v n)) := inferInstance
++  let : IsProbabilityMeasure ((μ.map p).map (v n)) := Measure.isProbabilityMeasure_map (hv n).aemeasurable
+   have hvector := CompactApproximation.vector_of_scalar ((μ.map p).map (v n)) (q n) (hq n) (hc n)
+   have happ := CompactApproximation.lift_at (μ.map p) (v n) (q n) (hv n) (hq n)
+     (KernelSupport.factor_smul_preserving μ p hp hpe) (hve n) m H H₀ hH hH₀
+@@ -357,7 +357,7 @@
+     (b : X → D) (hb : Measurable b) (y₀ : Y) (hw : IsWild (μ.map b)) :
+     DifferenceFourier.differenceLaw (μ.map (fun _ : X => y₀))
+       (condDistrib b (fun _ : X => y₀) μ) C = 0 := by
+-  let : IsProbabilityMeasure (μ.map b) := inferInstance
++  let : IsProbabilityMeasure (μ.map b) := Measure.isProbabilityMeasure_map hb.aemeasurable
+   rw [DifferenceFourier.differenceLaw, ConditionalBase.prod_given_const μ b hb y₀,
+     Measure.map_apply (f := fun p : D × D => p.1 / p.2) (measurable_fst.div measurable_snd) measurableSet_C]
+   exact wild_independent_difference (μ.map b) hw
+@@ -403,7 +403,7 @@
+   classical
+   let P : X → W := q
+   have hP : Measurable P := hq
+-  let : IsProbabilityMeasure (μ.map P) := inferInstance
++  let : IsProbabilityMeasure (μ.map P) := Measure.isProbabilityMeasure_map hP.aemeasurable
+   let ν := DifferenceFourier.differenceLaw (μ.map P) (condDistrib b P μ)
+   let : IsProbabilityMeasure ν := inferInstance
+   have hn (a : E) : 0 ≤ (∫ d, (eval a d : ℂ) ∂ν).re := by
+@@ -563,7 +563,7 @@
+   refine ⟨1, max 0 B, 1, fun _ _ => 1, le_max_left _ _, by norm_num,
+     fun _ => measurable_const, fun _ => by simp, ?_⟩
+   intro k
+-  refine ⟨fun y _ => H (k • y), Measurable.of_eval (fun _ => hH.comp (measurable_const_smul k)),
++  refine ⟨fun y _ => H (k • y), measurable_pi_iff.mpr (fun _ => hH.comp (measurable_const_smul k)),
+     fun y => ?_, ?_, ?_⟩
+   · rw [pi_norm_le_iff_of_nonneg (le_max_left _ _)]
+     exact fun _ => (hB _).trans (le_max_right _ _)
+@@ -640,7 +640,7 @@
+           Integrable (fun x => dist (H (p x)) (H₀ (q x))^2) μ ∧
+           (∫ x, dist (H (p x)) (H₀ (q x))^2 ∂μ) < ε^2) :
+     DifferenceFourier.differenceLaw (μ.map p) (condDistrib d p μ) C = 0 := by
+-  let : IsProbabilityMeasure (μ.map p) := inferInstance
++  let : IsProbabilityMeasure (μ.map p) := Measure.isProbabilityMeasure_map hp.aemeasurable
+   by_contra hn
+   have hpos : 0 < RelativeCenters.differenceLaw (μ.map p) (condDistrib d p μ) C :=
+     pos_iff_ne_zero.mpr hn
+@@ -653,7 +653,7 @@
+   have hγ : 0 < γ := by dsimp [γ]; positivity
+   obtain ⟨H, hH, ⟨A, _hA, hHB⟩, hHeq⟩ := bounded_phase_encoding μ p b m hm g hg
+   obtain ⟨q, hq, hqe, hprev, H₀, hH₀, hH₀B, hi, he⟩ := ha m H hH ⟨A,hHB⟩ (γ/2) (by positivity)
+-  let : IsProbabilityMeasure (μ.map q) := inferInstance
++  let : IsProbabilityMeasure (μ.map q) := Measure.isProbabilityMeasure_map hq.aemeasurable
+   have happ := CompactApproximation.lift_at μ q id hq measurable_id
+     (fun k => measurePreserving_smul k μ) hqe m (H ∘ p) H₀ (hH.comp hp) hH₀ hH₀B γ hγ hi he
+     (CompactApproximation.vector_of_scalar (μ.map q) id measurable_id
+--- a/OAI/MeasureTheory/CompactFactors/ConditionalSelection.lean
++++ b/OAI/MeasureTheory/CompactFactors/ConditionalSelection.lean
+@@ -201,7 +201,7 @@
+ lemma map_identity_fiber (μ : Measure X) [IsFiniteMeasure μ]
+     (p : X → W) (hp : AEMeasurable p μ) (b : X → G) (hb : Measurable b) :
+     ∀ᵐ w ∂μ.map p, (condDistrib id p μ w).map b = condDistrib b p μ w := by
+-  filter_upwards [condDistrib_comp hp
++  filter_upwards [condDistrib_comp p
+     (measurable_id.aemeasurable (μ := μ)) hb] with w hw
+   simpa [Kernel.map_apply _ hb] using hw.symm
+ 
+@@ -210,7 +210,7 @@
+     (μ : Measure X) [IsFiniteMeasure μ] (p : X → W) (hp : Measurable p) :
+     ∀ᵐ w ∂μ.map p, ∀ᵐ x ∂condDistrib id p μ w, p x = w := by
+   filter_upwards [map_identity_fiber μ p hp.aemeasurable p hp,
+-    condDistrib_self hp.aemeasurable] with w hw hs
++    condDistrib_self p] with w hw hs
+   have he : (condDistrib id p μ w).map p = Measure.dirac w := by
+     rw [hw, hs]; rfl
+   apply ae_of_ae_map (p := fun z : W => z = w) hp.aemeasurable
+@@ -330,6 +330,7 @@
+     filter_upwards [ae_fiber_of_ae μ p hp henc, ae_fiber_of_ae μ p hp hmem,
+       hcondp, hcondm, hbin, hupper] with w h₁ h₂ h₃ h₄ h₅ h₆
+     exact ⟨h₁, h₂, h₃, h₄, h₅, h₆⟩
++  letI : IsProbabilityMeasure (μ.map p) := Measure.isProbabilityMeasure_map hp.aemeasurable
+   obtain ⟨w, ⟨hwenc, hwmem, hwIp, hwIm, hwbin, hwup⟩, hwf, hmany⟩ :=
+     GoodFiber.simultaneous_good_fiber (μ.map p) f e c (τ^2) hc (sq_pos_of_pos hτ)
+       hf he hf0 (Filter.Eventually.of_forall he0) hbudget' P hP
+--- a/OAI/MeasureTheory/CompactFactors/Factors.lean
++++ b/OAI/MeasureTheory/CompactFactors/Factors.lean
+@@ -94,7 +94,7 @@
+ omit [MulAction K Y] [MeasurableSpace Y] in
+ lemma measurable_orbit [Countable K] [MeasurableConstSMul K X]
+     {H : X → ℂ} (hH : Measurable H) : Measurable (orbit (K := K) H) :=
+-  OrbitSpace.measurable_mk.comp (Measurable.of_eval fun k => hH.comp (measurable_const_smul k))
++  OrbitSpace.measurable_mk.comp (measurable_pi_iff.mpr fun k => hH.comp (measurable_const_smul k))
+ 
+ omit [MulAction K Y] [MeasurableSpace X] [MeasurableSpace Y] in
+ lemma orbit_equivariant (H : X → ℂ) (k : K) (x : X) :
+@@ -141,7 +141,7 @@
+   have hHm := measurable_compactSigma hq hpres hH hc
+   have hpm : @Measurable X (K → ℂ) (compactSigma μ q hq hpres) inferInstance
+       (fun x k => H (k • x)) :=
+-    @Measurable.of_eval X K (fun _ => ℂ) (compactSigma μ q hq hpres) (fun _ => inferInstance) _ (fun k => hHm.comp (measurable_shift_compactSigma hq hpres k))
++    @measurable_pi_lambda X K (fun _ => ℂ) (compactSigma μ q hq hpres) (fun _ => inferInstance) _ (fun k => hHm.comp (measurable_shift_compactSigma hq hpres k))
+   exact (measurable_base_compactSigma hq hpres hqcov).prodMk
+     (OrbitSpace.measurable_mk.comp hpm)
+ 
+@@ -360,14 +360,14 @@
+ def truncate (n : ℕ) (y : ℕ → Y) : Fin n → Y := fun i => y i
+ 
+ lemma truncate_measurable (n : ℕ) : Measurable (truncate (Y := Y) n) :=
+-  Measurable.of_eval fun i => measurable_pi_apply (i : ℕ)
++  measurable_pi_iff.mpr fun i => measurable_pi_apply (i : ℕ)
+ 
+ lemma truncate_mono : Monotone (fun n => (inferInstance : MeasurableSpace (Fin n → Y)).comap (truncate n)) := by
+   intro n m hnm
+   rw [← measurable_iff_comap_le]
+   have hm : Measurable[(inferInstance : MeasurableSpace (Fin m → Y)).comap (truncate m)]
+       (truncate (Y := Y) m) := Measurable.of_comap_le le_rfl
+-  refine @Measurable.of_eval (ℕ → Y) (Fin n) (fun _ => Y)
++  refine @measurable_pi_lambda (ℕ → Y) (Fin n) (fun _ => Y)
+     (MeasurableSpace.comap (truncate m) inferInstance) (fun _ => inferInstance) (truncate n) ?_
+   intro i
+   exact (measurable_pi_apply (⟨i, lt_of_lt_of_le i.isLt hnm⟩ : Fin m)).comp hm
+@@ -379,7 +379,7 @@
+       (truncate (Y := Y) n) := Measurable.of_comap_le (le_iSup (fun n => MeasurableSpace.comap (truncate (Y := Y) n) (inferInstance : MeasurableSpace (Fin n → Y))) n)
+   have hi : Measurable[⨆ n, (inferInstance : MeasurableSpace (Fin n → Y)).comap (truncate n)]
+       (id : (ℕ → Y) → (ℕ → Y)) := by
+-    refine @Measurable.of_eval (ℕ → Y) ℕ (fun _ => Y)
++    refine @measurable_pi_lambda (ℕ → Y) ℕ (fun _ => Y)
+       (⨆ n, MeasurableSpace.comap (truncate n) (inferInstance : MeasurableSpace (Fin n → Y)))
+       (fun _ => inferInstance) id ?_
+     intro n
+@@ -408,7 +408,7 @@
+ 
+ omit [StandardBorelSpace Y] [Nonempty Y] in
+ lemma joint_measurable (q : ℕ → X → Y) (hq : ∀ n, Measurable (q n)) : Measurable (joint q) :=
+-  Measurable.of_eval hq
++  measurable_pi_iff.mpr hq
+ 
+ omit [Nonempty Y] [MulAction K Y] [MeasurableConstSMul K Y] in
+ lemma code_measurable (q : ℕ → X → Y) (hq : ∀ n, Measurable (q n)) : Measurable (code (K := K) q) :=
+@@ -472,6 +472,7 @@
+   have hC' : 0 ≤ C' := le_max_right _ _
+   let J := joint q
+   have hJ := joint_measurable q hq
++  let : IsProbabilityMeasure (μ.map J) := Measure.isProbabilityMeasure_map hJ.aemeasurable
+   let E : (ℕ → Y) → OrbitSpace K := FactorCode.encode id
+   have hE : Measurable E := FactorCode.encode_measurable measurable_id
+   obtain ⟨n, Hn, hHn, hHnB, hi, he⟩ := CountableApprox.bounded_approximation (μ.map J)
+@@ -481,7 +482,7 @@
+     FactorLp.factor_of_le μ (q i) (q j) (hq i) (hj i i.isLt)
+   choose r hr hre using hfac
+   let R : Y → Fin n → Y := fun y i => r i y
+-  have hR : Measurable R := Measurable.of_eval hr
++  have hR : Measurable R := measurable_pi_iff.mpr hr
+   have hEq := FactorCode.encode_as_comp (K := K) μ J (joint_equivariant μ q hqe)
+   have hEq' : (fun x => dist ((H ∘ E) (J x)) (Hn (CountableApprox.truncate n (J x)))^2) =ᵐ[μ]
+       (fun x => dist (H (code q x)) ((Hn ∘ R) (q j x))^2) := by
+--- a/OAI/MeasureTheory/CompactFactors/Functions.lean
++++ b/OAI/MeasureTheory/CompactFactors/Functions.lean
+@@ -73,7 +73,7 @@
+   · intro k
+     obtain ⟨a, ham, hab, hai, hae⟩ := ha k
+     have hs (x : X) : (∑ i, a (q x) (e i) * Hf (e i) x) = ∑ i, a (q x) i * Hf i x := e.sum_comp (fun i => a (q x) i * Hf i x)
+-    refine ⟨fun y i => a y (e i), Measurable.of_eval (fun i => (measurable_pi_iff.mp ham) (e i)), ?_, ?_, ?_⟩
++    refine ⟨fun y i => a y (e i), measurable_pi_iff.mpr (fun i => (measurable_pi_iff.mp ham) (e i)), ?_, ?_, ?_⟩
+     · intro y
+       rw [pi_norm_le_iff_of_nonneg hB]
+       exact fun i => (norm_le_pi_norm (a y) (e i)).trans (hab y)
+@@ -122,7 +122,7 @@
+   · intro x; simpa using hb x
+   · intro k
+     obtain ⟨a, ham, hab, hai, hae⟩ := ha k
+-    refine ⟨fun y i => star (a y i), (Measurable.of_eval (fun i => Complex.continuous_conj.measurable.comp ((measurable_pi_iff.mp ham) i))), ?_, ?_, ?_⟩
++    refine ⟨fun y i => star (a y i), (measurable_pi_iff.mpr (fun i => Complex.continuous_conj.measurable.comp ((measurable_pi_iff.mp ham) i))), ?_, ?_, ?_⟩
+     · intro y
+       rw [pi_norm_le_iff_of_nonneg hB]
+       intro i
+@@ -154,7 +154,7 @@
+     obtain ⟨b, hbm, hbb, hbi, hbe⟩ := hd k
+     let A : Y → Fin r ⊕ Fin s → ℂ := fun y => Sum.elim (a y) (b y)
+     have hAm : Measurable A := by
+-      apply Measurable.of_eval
++      apply measurable_pi_iff.mpr
+       intro i
+       cases i with
+       | inl i => exact (measurable_pi_iff.mp ham) i
+@@ -213,7 +213,7 @@
+     obtain ⟨a, ham, hab, hai, hae⟩ := ha k
+     obtain ⟨b, hbm, hbb, hbi, hbe⟩ := hd k
+     let A : Y → Fin r × Fin s → ℂ := fun y i => a y i.1 * b y i.2
+-    have hAm : Measurable A := Measurable.of_eval (fun i =>
++    have hAm : Measurable A := measurable_pi_iff.mpr (fun i =>
+       ((measurable_pi_iff.mp ham) i.1).mul ((measurable_pi_iff.mp hbm) i.2))
+     have hAb (y : Y) : ‖A y‖ ≤ B*D := by
+       rw [pi_norm_le_iff_of_nonneg (mul_nonneg hB hD)]
+@@ -448,7 +448,7 @@
+     obtain ⟨a, ham, hab, hai, hae⟩ := ha k
+     obtain ⟨b, hbm, hbd⟩ := hquant a ham hab
+     let A : Y → Fin n → ℂ := fun y i => if b y = i then 1 else 0
+-    have hAm : Measurable A := Measurable.of_eval (fun i =>
++    have hAm : Measurable A := measurable_pi_iff.mpr (fun i =>
+       measurable_const.piecewise (hbm (measurableSet_singleton i)) measurable_const)
+     have hAb (y : Y) : ‖A y‖ ≤ 1 := by
+       rw [pi_norm_le_iff_of_nonneg (by norm_num)]
+@@ -552,8 +552,8 @@
+   have hδ (n : ℕ) : 0 < δ n := by dsimp [δ]; positivity
+   let f : ℕ → ℂ → ℂ := fun n z => ((thickenedIndicator (hδ n) t z : ℝ) : ℂ)
+   have hf (n : ℕ) : LipschitzWith ((δ n).toNNReal⁻¹) (f n) := by
+-    have h := Complex.isometry_ofReal.lipschitzWith.comp
+-      (NNReal.isometry_coe.lipschitzWith.comp (lipschitzWith_thickenedIndicator (hδ n) t))
++    have h := Complex.isometry_ofReal.lipschitz.comp
++      (NNReal.isometry_coe.lipschitz.comp (lipschitzWith_thickenedIndicator (hδ n) t))
+     simpa only [one_mul, Function.comp_def] using h
+   have hfb (n : ℕ) (z : ℂ) : ‖f n z‖ ≤ 1 := by
+     dsimp [f]
+@@ -589,7 +589,7 @@
+     [MeasurableConstSMul K X]
+     (hq : Measurable q) (hm : Measurable H) (hc : Compact (K := K) μ q H) :
+     Compact (K := K) μ q (fun x => -H x) := by
+-  have h := compact_lipschitz hq hm hc (fun z : ℂ => -z) 1 isometry_neg.lipschitzWith
++  have h := compact_lipschitz hq hm hc (fun z : ℂ => -z) 1 isometry_neg.lipschitz
+   exact h
+ 
+ omit [MeasurableSpace X] in
+@@ -734,7 +734,7 @@
+   apply at_of_finite (I := Unit) B 1 (fun _ _ => 1) hB (by norm_num) (fun _ => measurable_const)
+   · intro x; simp
+   · intro k
+-    refine ⟨fun y _ => b (k • y), Measurable.of_eval (fun _ => hbm.comp (measurable_const_smul k)), ?_, ?_, ?_⟩
++    refine ⟨fun y _ => b (k • y), measurable_pi_iff.mpr (fun _ => hbm.comp (measurable_const_smul k)), ?_, ?_, ?_⟩
+     · intro y; simpa using hb (k • y)
+     · apply (integrable_zero X ℝ μ).congr
+       filter_upwards [hqcov k] with x hx
+@@ -813,7 +813,7 @@
+     Compact (K := K) (μ.map π) p H := by
+   let κ := condDistrib id π μ
+   let ν := μ.map π
+-  let : IsProbabilityMeasure ν := inferInstance
++  let : IsProbabilityMeasure ν := Measure.isProbabilityMeasure_map hπ.aemeasurable
+   intro ε hε
+   obtain ⟨r, B, C, F, hB, hC, hFm, hFb, ha⟩ := hc ε hε
+   have hFC (i : Fin r) (x : X) : ‖F i x‖ ≤ C :=
+--- a/OAI/MeasureTheory/CompactFactors/Kernels.lean
++++ b/OAI/MeasureTheory/CompactFactors/Kernels.lean
+@@ -171,7 +171,7 @@
+ 
+ lemma measurable_code (n : ℕ) : Measurable (code X n) := by
+   classical
+-  apply Measurable.of_eval
++  apply measurable_pi_iff.mpr
+   intro i
+   exact measurable_const.piecewise (MeasurableSpace.measurableSet_natGeneratingSequence (α := X) i) measurable_const
+ 
+@@ -232,7 +232,7 @@
+       Integrable (fun z => ‖L z - a (pairCode n z)‖^2) ν ∧
+       (∫ z, ‖L z - a (pairCode n z)‖^2 ∂ν) < ε^2 := by
+   let H : X × Y → Fin 1 → ℂ := fun z _ => L z
+-  have hH : Measurable H := Measurable.of_eval fun _ => hL
++  have hH : Measurable H := measurable_pi_iff.mpr fun _ => hL
+   have hHB (z : X × Y) : ‖H z‖ ≤ C := by
+     rw [pi_norm_le_iff_of_nonneg hC]; intro i; exact hLC z
+   obtain ⟨n, H₀, _, hB, hi, he⟩ := LimitDensity.generated_factor_approximation ν
+@@ -299,7 +299,7 @@
+     rw [norm_mul]
+     exact (mul_le_mul_of_nonneg_left (hfB x') (norm_nonneg _)).trans (by simpa using hB (e i, code X n x'))
+   have ha : Measurable a := by
+-    apply Measurable.of_eval
++    apply measurable_pi_iff.mpr
+     intro i
+     exact (hm i).stronglyMeasurable.integral_kernel.measurable
+   have haB (y : Y) : ‖a y‖ ≤ 2*C := by
+@@ -510,8 +510,7 @@
+   classical
+   intro he
+   apply hn
+-  change EventuallyEmptyOrUniv s (ae ν)
+-  rw [eventuallyEmptyOrUniv_iff]
++  rw [eventuallyConst_set]
+   by_cases hc : c = 0
+   · right
+     filter_upwards [he] with x hx
+--- a/OAI/MeasureTheory/CompactFactors/RelativeCenters.lean
++++ b/OAI/MeasureTheory/CompactFactors/RelativeCenters.lean
+@@ -104,7 +104,7 @@
+ omit [MeasurableSingletonClass G] in
+ /-- Wildness survives the measurable recentering construction. -/
+ theorem center_law_ordinary (μ : ProbabilityMeasure G) :
+-    (μ.map (e.center μ) : Measure G) e.ordinary =
++    (μ.map (e.measurable_center_fixed μ).aemeasurable : Measure G) e.ordinary =
+       (μ : Measure G) e.ordinary := by
+   rw [ProbabilityMeasure.toMeasure_map,
+     Measure.map_apply (e.measurable_center_fixed μ) e.measurableSet_ordinary]
+@@ -130,7 +130,7 @@
+   have h := ErgodicSMul.aeconst_of_forall_preimage_smul_ae_eq (G := K)
+     (hf hA) (fun k => (hi k).mono (fun x hx => by
+       exact propext (show f (k • x) ∈ A ↔ f x ∈ A by rw [hx])))
+-  exact eventuallyEmptyOrUniv_iff.mp h
++  exact eventuallyConst_set.mp h
+ 
+ end EuclideanFiveColor.ErgodicSupport
+ 
+@@ -164,7 +164,7 @@
+   apply condDistrib_ae_eq_of_measure_eq_compProd_of_measurable
+     (R.measurable.comp hp) hf
+   rw [← Measure.map_map R.measurable hp, compProd_map_base,
+-    compProd_map_condDistrib hp.aemeasurable hf.aemeasurable,
++    compProd_map_condDistrib hf.aemeasurable,
+     Measure.map_map (R.measurable.prodMap measurable_id) (hp.prodMk hf)]
+   rfl
+ 
+@@ -190,7 +190,7 @@
+   have hh : μ.map (R ∘ p) = μ.map p := by
+     rw [← Measure.map_map R.measurable hp, hR]
+   rw [hh] at hc
+-  have he := condDistrib_comp (μ := μ) hp.aemeasurable hf.aemeasurable hT
++  have he := condDistrib_comp (μ := μ) (mβ := ‹MeasurableSpace Y›) p hf.aemeasurable hT
+   have hcomp : ∀ᵐ y ∂μ.map p,
+       condDistrib f p μ y = (condDistrib f p μ (R.symm y)).map T := by
+     have he' : ∀ᵐ y ∂μ.map p,
+@@ -262,7 +262,7 @@
+     (d : X → G) (p : X → Y) (hd : Measurable d) (hp : Measurable p) :
+     differenceLaw (μ.map p) (condDistrib d p μ) e.ordinary =
+       ∫⁻ x, cosetMass e (condDistrib d p μ) (p x, d x) ∂μ := by
+-  rw [differenceLaw_ordinary, compProd_map_condDistrib hp.aemeasurable hd.aemeasurable,
++  rw [differenceLaw_ordinary, compProd_map_condDistrib hd.aemeasurable,
+     lintegral_map (measurable_cosetMass e _) (hp.prodMk hd)]
+ 
+ /-- Positive relative mass and ergodicity force a fixed positive mass for almost
+@@ -294,7 +294,7 @@
+   refine ⟨a, hapos, ha, ?_⟩
+   have hpair : ∀ᵐ q ∂(μ.map p) ⊗ₘ condDistrib d p μ,
+       cosetMass e (condDistrib d p μ) q = a := by
+-    rw [compProd_map_condDistrib hp.aemeasurable hd.aemeasurable]
++    rw [compProd_map_condDistrib hd.aemeasurable]
+     exact (ae_map_iff (hp.prodMk hd).aemeasurable
+       (measurableSet_eq_fun (measurable_cosetMass e _) measurable_const)).mpr ha
+   have hany := Measure.ae_ae_of_ae_compProd hpair
+@@ -344,7 +344,6 @@
+     Measurable (centerMap e μ d p) :=
+   e.measurable_center.comp (((measurable_probabilityKernel _).comp hp).prodMk hd)
+ 
+-omit [MeasurableMul₂ G] [MeasurableInv G] in
+ lemma centerMap_mem_ordinary_iff [StandardBorelSpace G]
+     (μ : Measure X) [IsProbabilityMeasure μ] (d : X → G) (p : X → Y) (x : X) :
+     centerMap e μ d p x ∈ e.ordinary ↔ d x ∈ e.ordinary :=
+@@ -383,7 +382,7 @@
+   filter_upwards [hxk, hde k, hpe k, ha] with x hx hd' hp' ha'
+   have hprob : probabilityKernel (condDistrib d p μ) (k • p x) =
+       (probabilityKernel (condDistrib d p μ) (p x)).map
+-        (fun point : G => k • point) := by
++        (measurable_const_smul k).aemeasurable := by
+     apply Subtype.ext
+     exact hx
+   change e.center (probabilityKernel (condDistrib d p μ) (p (k • x))) (d (k • x)) = _
+@@ -444,7 +443,7 @@
+   apply condDistrib_ae_eq_of_measure_eq_compProd_of_measurable
+     hp (measurable_centerMap e μ d p hd hp)
+   rw [centerKernel, compProd_dependentMap (μ.map p) (condDistrib d p μ) _
+-    (measurable_fiberCenter e _), compProd_map_condDistrib hp.aemeasurable hd.aemeasurable,
++    (measurable_fiberCenter e _), compProd_map_condDistrib hd.aemeasurable,
+     Measure.map_map (measurable_fst.prodMk (measurable_fiberCenter e _)) (hp.prodMk hd)]
+   rfl
+ 
+--- a/OAI/MeasureTheory/CompactFactors/Separability.lean
++++ b/OAI/MeasureTheory/CompactFactors/Separability.lean
+@@ -317,14 +317,14 @@
+         apply ih e he ψ _ had
+         obtain ⟨i,hit⟩ := Finset.nonempty_iff_ne_empty.mpr htn
+         refine ⟨i,hte hit, ?_⟩
+-        rw [ite_eq_left hit]
++        rw [if_pos hit]
+         exact center_project_l2 μ q hq (F h i)
+       let C : ℝ := ∏ i∈e, (bound (f i) : ℝ)^2
+       have hCb (h u : G) (x : X) :
+           ‖(∏ i∈e, Family.orbit (ψ i) (project μ q hq (F h i))) u x‖ ≤ C := by
+         simp only [Family.prod_apply, Family.orbit_apply, func_prod_apply]
+         rw [norm_prod]
+-        apply Finset.prod_le_prod₀ (fun index _ => norm_nonneg _)
++        apply Finset.prod_le_prod (fun index _ => norm_nonneg _)
+         intro i _
+         apply project_bound μ q hq
+         intro z
+@@ -556,7 +556,9 @@
+ include hqcov in
+ lemma covariance_mean_zero (M : Amenable.Mean G) (hp : PairVanishing μ q hq M)
+     (φ : G →+ G) (hs : Function.Surjective φ) (v w : Func X) :
++    let _ : IsProbabilityMeasure (μ.map q) := Measure.isProbabilityMeasure_map hq.aemeasurable
+     Family.meanNorm (μ.map q) M (covariance μ q φ v w) = 0 := by
++  intro hprob
+   rw [Family.meanNorm_congr (μ.map q) M (F := covariance μ q φ v w)
+     (H := Family.conditional μ q (Family.const v * Family.orbit φ (w-project μ q hq w)))
+     (fun g => by
+--- a/OAI/Tactic/FiniteModel/Ground/GroundingExpansion.lean
++++ b/OAI/Tactic/FiniteModel/Ground/GroundingExpansion.lean
+@@ -43,7 +43,7 @@
+     ∃ k' < m, parent k' = p k ∧ pos k' = j k ∧ last k' = l k := by
+   rw [check, both_ok, lt_ok, lt_lit hm, eq_ok] at h
+   obtain ⟨hk,e⟩ := h
+-  rw [Col.lookup, Col.get, ite_eq_left hk] at e
++  rw [Col.lookup, Col.get, if_pos hk] at e
+   unfold pack Col.app at e
+   rw [BitVec.append_inj, BitVec.append_inj] at e
+   exact ⟨_, hk, e⟩
+--- a/OAI/Tactic/FiniteModel/Ground/GroundingInput.lean
++++ b/OAI/Tactic/FiniteModel/Ground/GroundingInput.lean
+@@ -121,7 +121,7 @@
+       Row.atRow (Col.drop start rows) i := by
+     unfold SAT.ofColumns Col.get
+     dsimp only
+-    erw [ite_eq_left lt]
++    erw [if_pos lt]
+     rfl
+   rw [hrow]
+   exact h i ih z u hz
+--- a/OAI/Tactic/FiniteModel/Ground/GroundingLift.lean
++++ b/OAI/Tactic/FiniteModel/Ground/GroundingLift.lean
+@@ -22,7 +22,7 @@
+ 
+ theorem gather (w : Nat) (x : Col w) : Lift n p x (Col.lookup w 32 n x p) := by
+   rintro _ j rfl h
+-  rw [Col.lookup, Col.get, ite_eq_left h]
++  rw [Col.lookup, Col.get, if_pos h]
+ 
+ theorem left (w k : Nat) (x : Col w) (z : Col k) (y)
+     (h : Lift n p (Col.app w k x z) y) :
+--- a/OAI/Tactic/FiniteModel/Ground/GroundingPages.lean
++++ b/OAI/Tactic/FiniteModel/Ground/GroundingPages.lean
+@@ -38,7 +38,7 @@
+     apply Nat.lt_of_lt_of_le _ (Nat.le_of_ble_eq_true e)
+     rw [← Nat.div_lt_iff_lt_mul (Nat.two_pow_pos k), hi]
+     exact Nat.lt_succ_self _
+-  rw [splitReg,ite_eq_left this,h.2 i hi]
++  rw [splitReg,if_pos this,h.2 i hi]
+ 
+ theorem readsRight (h : Reads r id w k tag n a) (e : Nat.ble x (tag*2^k) = true) :
+     Reads (splitReg x l r) id w k tag n a := by
+@@ -47,7 +47,7 @@
+     apply Nat.le_trans (Nat.le_of_ble_eq_true e)
+     rw [← hi,Nat.shiftRight_eq_div_pow]
+     exact Nat.div_mul_le_self ..
+-  rw [splitReg,ite_eq_right (Nat.not_lt_of_ge this),h.2 i hi]
++  rw [splitReg,if_neg (Nat.not_lt_of_ge this),h.2 i hi]
+ 
+ def pageTest (litCol : Col 32) (arg : Col w) : Col 1 :=
+   both
+--- a/OAI/Tactic/RelationalAlgebra/Bridge.lean
++++ b/OAI/Tactic/RelationalAlgebra/Bridge.lean
+@@ -88,6 +88,6 @@
+     (h : f i.toNat = a)
+     (hi : Op.ult k i (Op.lit k n) = Op.lit 1 1) :
+     Op.row w k n f i = a := by
+-  rwa [Op.row, Col.get, ite_eq_left (Step.lt_of_below i hi)]
++  rwa [Op.row, Col.get, if_pos (Step.lt_of_below i hi)]
+ 
+ end OAI.Tactic.RelationalAlgebra.Bridge
+--- a/OAI/Tactic/RelationalAlgebra/ColumnRewrite/Tables.lean
++++ b/OAI/Tactic/RelationalAlgebra/ColumnRewrite/Tables.lean
+@@ -56,7 +56,7 @@
+     have hn' : s+n ≤ 2^k := by simpa [radix_eq] using hn
+     rw [lookup, add, Col.get, BitVec.toNat_add, Col.index, lit,
+       BitVec.toNat_ofNat, BitVec.toNat_ofNat, ← Nat.add_mod,
+-      Nat.mod_eq_of_lt (by omega : i+s < 2^k), ite_eq_left (by omega : i+s < m),
++      Nat.mod_eq_of_lt (by omega : i+s < 2^k), if_pos (by omega : i+s < m),
+       drop, Nat.add_comm]
+ 
+ theorem lookupIndex (w k m) (x : Col w)
+@@ -64,7 +64,7 @@
+     Same n (lookup w k m x (Col.index k)) (drop 0 x) :=
+   same fun i hi => by
+     have hi' := Nat.lt_of_lt_of_le hi (by simpa using hm : n ≤ m)
+-    rw [lookup, indexNat h hi, Col.get, ite_eq_left hi']
++    rw [lookup, indexNat h hi, Col.get, if_pos hi']
+     simp [drop]
+ 
+ theorem lookupIndexPad (w k m) (x : Col w) (h : n.ble (radix k) = true) :
+@@ -77,7 +77,7 @@
+     (h : s.blt (radix k) = true) (hm : s.blt m = true) :
+     Same 1 (lookup w k m x (lit k s)) (drop s x) :=
+   same fun i hi => by
+-    rw [lookup, litNat h, Col.get, ite_eq_left (by simpa using hm : s < m)]
++    rw [lookup, litNat h, Col.get, if_pos (by simpa using hm : s < m)]
+     rw [drop, show i=0 by omega, Nat.add_zero]
+ 
+ theorem lookupHigh (w k m s : Nat) (x : Col w)
+@@ -85,7 +85,7 @@
+     Same n (lookup w k m x (lit k s)) (lit w 0) :=
+   same fun _ _ => by
+     have : ¬ s < m := by simp at hm; omega
+-    rw [lookup, litNat h, Col.get, ite_eq_right this]
++    rw [lookup, litNat h, Col.get, if_neg this]
+     rfl
+ 
+ theorem dropId (w) (x : Col w) : Same n (drop 0 x) x :=
+@@ -124,7 +124,7 @@
+     Same n (lookup w k m x y) z :=
+   same fun i _ => by
+     have hi := Nat.lt_of_lt_of_le (y i).isLt (by simpa [radix_eq] using h : 2^k ≤ m)
+-    rw [lookup, Col.get, ite_eq_left hi, g]
++    rw [lookup, Col.get, if_pos hi, g]
+ 
+ theorem fromLit (w k m c) (y : Col k) (h : m.blt (radix k) = true) :
+     Same n (lookup w k m (lit w c) y)
+@@ -190,7 +190,7 @@
+     induction m with
+     | zero => simp [Col.countLT]
+     | succ _ ih =>
+-      rw [Col.countLT, ih, ite_eq_right]
++      rw [Col.countLT, ih, if_neg]
+       simp [BitVec.lt_def]
+   apply same; intro i _
+   rw [rankCol, rankCount]
+--- a/OAI/Tactic/RelationalAlgebra/Step/Segment.lean
++++ b/OAI/Tactic/RelationalAlgebra/Step/Segment.lean
+@@ -58,7 +58,7 @@
+     have hn' : ¬(sub a i (lit a 1)).toNat < n := by
+       rw [sub, BitVec.toNat_sub_of_lt (by rw [BitVec.lt_def,h,hz]; decide), h, hz]
+       omega
+-    rw [row, Col.get, ite_eq_right hn', BitVec.le_def]
++    rw [row, Col.get, if_neg hn', BitVec.le_def]
+     simp
+ 
+ -- Bracketing in v gives index inequalities.
+--- a/OAI/Tactic/SAT/Check/Config.lean
++++ b/OAI/Tactic/SAT/Check/Config.lean
+@@ -102,7 +102,7 @@
+     rcases split_lt h with h' | ⟨he, hx, hy⟩
+     · exact .inl (ih hp.2 h')
+     · refine .inr ⟨congrArg _ he, ?_⟩
+-      rw [ite_eq_right (Bool.eq_false_iff.mp hx), ite_eq_left hy, BitVec.lt_def,
++      rw [if_neg (Bool.eq_false_iff.mp hx), if_pos hy, BitVec.lt_def,
+         BitVec.toNat_allOnes]
+       exact Nat.sub_pos_of_lt (Nat.one_lt_two_pow (by omega))
+ 
+--- a/OAI/Tactic/SAT/Check/DB.lean
++++ b/OAI/Tactic/SAT/Check/DB.lean
+@@ -234,7 +234,7 @@
+   intro u hu _
+   have := Vec.of_all hn hu
+   rw [Vec.read_not hu, Vec.read_snd hu] at this
+-  rw [quant, ite_eq_right this]
++  rw [quant, if_neg this]
+   intro s
+   obtain ⟨i, hi, hs, hr⟩ := hd.start_exists hu
+   have hg := (Vec.group_start hs).trans hr
+@@ -246,7 +246,7 @@
+   rw [Vec.read_and, Vec.read_not hi, hd.not_end hi] at this
+   obtain ⟨hf, hi', hg'⟩ := this
+   refine ⟨_, hi', hg'.trans hg, atom hi', ?_⟩
+-  rw [Vec.read_eq hi, Vec.read_toggle hi, ite_eq_left hs, Vec.read_next,
++  rw [Vec.read_eq hi, Vec.read_toggle hi, if_pos hs, Vec.read_next,
+     Vec.read_snd hi, Vec.read_snd hi'] at hf
+   rw [← hf, Config.flip_setWidth hc, M.neg]
+   exact h
+--- a/OAI/Tactic/SAT/Check/Derivation.lean
++++ b/OAI/Tactic/SAT/Check/Derivation.lean
+@@ -18,7 +18,7 @@
+   if x.pivot then some x.result else none
+ 
+ theorem Cell.out_alarm (x : e.Cell) (ha : x.alarm) : x.out = none := by
+-  rw [Cell.out, ite_eq_right]
++  rw [Cell.out, if_neg]
+   exact fun h => (x.pivot_iff.mp h).2 ha
+ 
+ namespace Pass
+@@ -37,12 +37,12 @@
+   have find : ∃ y : e.Cell, y.pos = i ∧ y.tgt = x.tgt ∧ y.stamp = x.stamp ∧ ¬ y.pivot := by
+     by_cases hp : x.pos = i
+     · refine ⟨x, hp, rfl, rfl, fun hpi => hprem ?_⟩
+-      rw [Cell.out, ite_eq_left hpi, h.result_eq, ite_eq_left hpi, hp]
++      rw [Cell.out, if_pos hpi, h.result_eq, if_pos hpi, hp]
+     · obtain ⟨y, hy, ht, hs, hn⟩ := h.peer x he hi hg hp
+       exact ⟨y, hy, ht, hs, fun hpi => hn (y.pivot_iff.mp hpi).1⟩
+   -- It can't be a seed since the clause is an available source.
+   obtain ⟨y, rfl, ht, hs, hn⟩ := find
+-  refine ⟨y, ht, hs, by rw [h.result_eq, ite_eq_right hn], fun hy => ?_⟩
++  refine ⟨y, ht, hs, by rw [h.result_eq, if_neg hn], fun hy => ?_⟩
+   have := (h.is_seed y hn hy).1
+   change y.src = x.src at hg
+   have := h.tgt_lt x
+@@ -69,10 +69,10 @@
+     by_cases hp : z.pivot
+     · rw [ys] at zs
+       have := ih z zs (z.pivot_iff.mp hp).1
+-      rw [Cell.out, ite_eq_left hp] at this
++      rw [Cell.out, if_pos hp] at this
+       exact this
+     · obtain ⟨hseed, hglobal⟩ := h.is_seed z hp zp
+-      rw [h.result_eq, ite_eq_right hp]
++      rw [h.result_eq, if_neg hp]
+       exact RUP.seed _ (h.pos_lt z) hseed hglobal
+ 
+ end Pass
+--- a/OAI/Tactic/SAT/Check/RUP.lean
++++ b/OAI/Tactic/SAT/Check/RUP.lean
+@@ -101,7 +101,7 @@
+   | ind u ih =>
+     rcases Nat.lt_or_ge u t with hut | hut
+     · intro ha
+-      rw [quant, ite_eq_right (ordinary _ hut)]
++      rw [quant, if_neg (ordinary _ hut)]
+       intro s
+       have earlier (v : Nat) (hv : Available d t u v) : d.ValidAt k M v :=
+         hv.earlier.elim (fun h => valid _ h hv.lt) (fun h => ih _ h hv.lt)
+--- a/OAI/Tactic/SAT/Check/Seg.lean
++++ b/OAI/Tactic/SAT/Check/Seg.lean
+@@ -164,11 +164,11 @@
+     s.offset u < n ∧ s.read (s.offset u) ∧ s.rank (s.offset u) = u := by
+   rw [← hs.count] at hu
+   unfold offset
+-  rw [dite_eq_left hu]
++  rw [dif_pos hu]
+   exact Classical.choose_spec (rank_surj hu)
+ 
+ theorem offset_last : s.offset m = n := by
+-  rw [offset, dite_eq_right (by rw [hs.count]; omega)]
++  rw [offset, dif_neg (by rw [hs.count]; omega)]
+ 
+ theorem offset_le (hu : u ≤ m) : s.offset u ≤ n := by
+   rcases Nat.lt_or_eq_of_le hu with h | rfl
+--- a/OAI/Tactic/SAT/Check/Vector.lean
++++ b/OAI/Tactic/SAT/Check/Vector.lean
+@@ -134,7 +134,7 @@
+ 
+ theorem read_resize {x : Vec n α} (hi : i < m) (hi' : i < n) :
+     (x.resize m).read i = x.read i := by
+-  simp only [read, resize, Vertical.lane_resize hi, ite_eq_left hi']
++  simp only [read, resize, Vertical.lane_resize hi, if_pos hi']
+ 
+ private theorem lane_shift {x j : Nat} (h : j ≤ i) :
+     lane n w (Nat.shiftLeft x j) i = lane n w x (i-j) := by
+@@ -159,7 +159,7 @@
+ private theorem lane_cat_pad {y : Nat} (hi : i < n) :
+     lane (n+m) w (Vertical.resize m (n+m) w y <<< n) i = 0#w := by
+   have h : lane (n+m) w (Vertical.resize m (n+m) w y) (m+i) = 0#w := by
+-    rw [Vertical.lane_resize (by omega), ite_eq_right (by omega)]
++    rw [Vertical.lane_resize (by omega), if_neg (by omega)]
+     rfl
+   refine BitVec.eq_of_getLsbD_eq fun k hk => ?_
+   rw [lane_getLsbD hk, Nat.testBit_shiftLeft, BitVec.getLsbD_zero]
+@@ -172,15 +172,15 @@
+ theorem read_cat_left {x : Vec n α} {y : Vec m α} (hi : i < n) :
+     (x.cat y).read i = x.read i := by
+   have h : i < n+m := by omega
+-  simp only [read, cat, resize, Vertical.lane_or h, Vertical.lane_resize h, ite_eq_left hi]
++  simp only [read, cat, resize, Vertical.lane_or h, Vertical.lane_resize h, if_pos hi]
+   erw [lane_cat_pad hi, BitVec.or_zero]
+ 
+ theorem read_cat_right {x : Vec n α} {y : Vec m α} (hi : i < m) :
+     (x.cat y).read (n+i) = y.read i := by
+   have h : n+i < n+m := by omega
+   simp only [read, cat, resize, Vertical.lane_or h, Vertical.lane_resize h]
+-  erw [ite_eq_right (by omega), BitVec.zero_or, lane_shift (by omega), Nat.add_sub_cancel_left,
+-    Vertical.lane_resize (by omega), ite_eq_left hi]
++  erw [if_neg (by omega), BitVec.zero_or, lane_shift (by omega), Nat.add_sub_cancel_left,
++    Vertical.lane_resize (by omega), if_pos hi]
+ 
+ theorem read_fwd {x : Vec n α} {p : Vertical.Permutation n} (hi : i < n) :
+     (x.fwd p).read i = x.read (p.src i) :=
+--- a/OAI/Tactic/SIMD/Backend/Chunks.lean
++++ b/OAI/Tactic/SIMD/Backend/Chunks.lean
+@@ -45,7 +45,7 @@
+     intro i hi
+     rw [u.proof i hi]
+     unfold Col.cat
+-    rw [ite_eq_left (by omega)]⟩
++    rw [if_pos (by omega)]⟩
+ 
+ def catRight (w m : Nat) (f g : Col w) (s : Span)
+     (u : Block w g s) : Block w (Col.cat m f g) ⟨m+s.start, s.len⟩ :=
+@@ -53,7 +53,7 @@
+     intro i hi
+     change lane s.len w _ _ = Col.cat _ _ _ (m+s.start+i)
+     unfold Col.cat
+-    rw [u.proof i hi, ite_eq_right (by omega), Nat.add_assoc, Nat.add_sub_cancel_left]⟩
++    rw [u.proof i hi, if_neg (by omega), Nat.add_assoc, Nat.add_sub_cancel_left]⟩
+ 
+ def offset (w k : Nat) (f : Col w) (s : Span)
+     (u : Block w f ⟨k+s.start,s.len⟩) : Block w (Col.drop k f) s :=
+--- a/OAI/Tactic/SIMD/Backend/Lookup.lean
++++ b/OAI/Tactic/SIMD/Backend/Lookup.lean
+@@ -78,7 +78,7 @@
+       rw [lane_mux hi, lane_mux hi, lane_inRange hi,
+         decide_eq_true h, Bool.cond_true, Bool.cond_true] at this
+       rw [delivered v hi, this]
+-    · rw [decide_eq_false h, Bool.cond_false, lane_zero, Col.get, ite_eq_right h]⟩
++    · rw [decide_eq_false h, Bool.cond_false, lane_zero, Col.get, if_neg h]⟩
+ 
+ /-- Fast path when requests exactly match a contiguous source block. -/
+ def lookupSpan (w k m : Nat) (f : Col w) (q : Col k)
+@@ -94,7 +94,7 @@
+     unfold Col.lookup
+     rw [← u.proof i hi, clip_eq_toNat hi check, lane_indices hi,
+       BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_trans bai (tagBits_ok m)),
+-      Col.get, ite_eq_left bai]
++      Col.get, if_pos bai]
+     exact v.proof i hi⟩
+ 
+ end OAI.Tactic.SIMD.Backend
+--- a/OAI/Tactic/SIMD/Backend/Packets.lean
++++ b/OAI/Tactic/SIMD/Backend/Packets.lean
+@@ -94,10 +94,10 @@
+   rcases u.proof i hi with h|⟨j,hj,h⟩
+   · rw [h]
+     rw [BitVec.extractLsb'_zero, BitVec.extractLsb'_zero, BitVec.not_zero, BitVec.toNat_allOnes]
+-    rw [Col.get, ite_eq_right (by omega)]
++    rw [Col.get, if_neg (by omega)]
+     rfl
+   · rw [h, BitVec.extractLsb'_append_eq_left, BitVec.extractLsb'_append_eq_right,
+       BitVec.not_not, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_trans hj this)]
+-    rw [Col.get, ite_eq_left hj]
++    rw [Col.get, if_pos hj]
+ 
+ end OAI.Tactic.SIMD.Backend
+--- a/OAI/Tactic/SIMD/Backend/Rank.lean
++++ b/OAI/Tactic/SIMD/Backend/Rank.lean
+@@ -39,7 +39,7 @@
+     intro i hi
+     have h := u.proof (i+1) (by omega)
+     unfold ordered Col.not Col.ult lower upper Col.cat at h
+-    rw [ite_eq_left hi, ite_eq_right (by omega), Nat.add_sub_cancel,
++    rw [if_pos hi, if_neg (by omega), Nat.add_sub_cancel,
+       BitVec.ult_eq_decide] at h
+     apply BitVec.le_def.mpr
+     by_cases l : (f (i+1)).toNat < (f i).toNat
+@@ -60,16 +60,16 @@
+   · apply Col.rank_eq hs r (by omega)
+     · intro h
+       have := hl h
+-      rw [Col.get, ite_eq_left hr, pairs, Col.app, BitVec.extractLsb'_append_eq_right,
+-        lower, Col.cat, ite_eq_right (by omega)] at this
++      rw [Col.get, if_pos hr, pairs, Col.app, BitVec.extractLsb'_append_eq_right,
++        lower, Col.cat, if_neg (by omega)] at this
+       exact this
+     · intro h
+-      rw [Col.get, ite_eq_left hr, pairs, Col.app, BitVec.extractLsb'_append_eq_left,
+-        upper, Col.cat, ite_eq_left h] at hu
++      rw [Col.get, if_pos hr, pairs, Col.app, BitVec.extractLsb'_append_eq_left,
++        upper, Col.cat, if_pos h] at hu
+       exact hu
+   · have := hl (by omega)
+     have hz : Col.get (m+1) (pairs w m f) r = 0#(w+w) := by
+-      rw [Col.get, ite_eq_right hr]
++      rw [Col.get, if_neg hr]
+       rfl
+     rw [hz, BitVec.extractLsb'_zero] at this hu
+     exact (Nat.not_lt_of_ge (BitVec.le_def.mp hu) (BitVec.lt_def.mp this)).elim
+@@ -146,11 +146,11 @@
+       = Col.get m f r := by
+   rcases Nat.lt_trichotomy r m with h|h|h
+   · rw [beq_eq_false_iff_ne.mpr (Nat.ne_of_lt h), Bool.cond_false,
+-      Col.get, ite_eq_left (by omega), Col.get, ite_eq_left h, pairs, Col.app,
+-      BitVec.extractLsb'_append_eq_left, upper, Col.cat, ite_eq_left h]
++      Col.get, if_pos (by omega), Col.get, if_pos h, pairs, Col.app,
++      BitVec.extractLsb'_append_eq_left, upper, Col.cat, if_pos h]
+   · subst r; simp [Col.get]
+   · rw [beq_eq_false_iff_ne.mpr (Nat.ne_of_gt h), Bool.cond_false,
+-      Col.get, ite_eq_right (by omega), Col.get, ite_eq_right (by omega)]
++      Col.get, if_neg (by omega), Col.get, if_neg (by omega)]
+     exact BitVec.extractLsb'_zero
+ 
+ def hitValue (n w m packet : Nat) :=
+--- a/OAI/Tactic/SIMD/Col/Rank.lean
++++ b/OAI/Tactic/SIMD/Col/Rank.lean
+@@ -48,13 +48,13 @@
+       · have h₁ := hl (by omega)
+         have h₂ := hs.mono (i := i) (j := r-1) (by omega) (by omega)
+         have : f i < x := BitVec.lt_def.mpr (Nat.lt_of_le_of_lt (BitVec.le_def.mp h₂) (BitVec.lt_def.mp h₁))
+-        rw [ite_eq_left this]
++        rw [if_pos this]
+         omega
+       · have h₁ := hg (by omega)
+         have h₂ := hs.mono (i := r) (j := i) (by omega) (by omega)
+         have h₃ := BitVec.le_def.mp (BitVec.le_trans h₁ h₂)
+         have : ¬ f i < x := by rw [BitVec.lt_def]; omega
+-        rw [ite_eq_right this]
++        rw [if_neg this]
+         omega
+   rw [rank, (countLocked n f x).property, aux n (by omega), Nat.min_eq_right hr]
+ 
+--- a/OAI/Tactic/SIMD/Vertical/Benes.lean
++++ b/OAI/Tactic/SIMD/Vertical/Benes.lean
+@@ -66,7 +66,7 @@
+   next t =>
+     split
+     next u => simp [idx, u.2, Nat.sub_add_cancel u.1]
+-    next u => rw [idx, ite_eq_right t, ite_eq_right u]
++    next u => rw [idx, if_neg t, if_neg u]
+ 
+ def delta (n d m w x : Nat) : Nat :=
+   let z := Nat.land (splat n w m) (Nat.xor x (x.shiftRight d))
+--- a/OAI/Tactic/SIMD/Vertical/Compact.lean
++++ b/OAI/Tactic/SIMD/Vertical/Compact.lean
+@@ -108,14 +108,14 @@
+ theorem lane_fill {n w s x i : Nat} (hi : i < n) (hs : s.testBit i) :
+     lane n w (fill n w s x) i = lane n w x i := by
+   refine BitVec.eq_of_getLsbD_eq fun k hk => ?_
+-  rw [lane_getLsbD hk, lane_getLsbD hk, fill_bit hi hk, ite_eq_left hs]
++  rw [lane_getLsbD hk, lane_getLsbD hk, fill_bit hi hk, if_pos hs]
+ 
+ theorem lane_fill_next {n w s x i : Nat} (hi : i + 1 < n)
+     (hs : s.testBit (i+1) = false) :
+     lane n w (fill n w s x) (i + 1) = lane n w (fill n w s x) i := by
+   refine BitVec.eq_of_getLsbD_eq fun k hk => ?_
+   rw [lane_getLsbD hk, lane_getLsbD hk, fill_bit hi hk,
+-      ite_eq_right (by simp [hs])]
++      if_neg (by simp [hs])]
+   change _ = (_ >>> 1).testBit _
+   rw [Nat.testBit_shiftRight, Nat.add_comm 1, Nat.add_assoc]
+ 
+@@ -369,7 +369,7 @@
+     have := pos_le s i k
+     cases he : (holes s i).testBit k
+     · rfl
+-    · rw [ite_eq_left he] at h; omega
++    · rw [if_pos he] at h; omega
+ 
+ private theorem extractStage_ok {n w s k x i : Nat} (hi : i < n) (hs : s.testBit i) :
+     lane n w (extractStage n w s k x) (pos s i (k+1)) =
+@@ -412,13 +412,13 @@
+ theorem lane_pext {n m w s x i : Nat} (hi : i < n)
+     (hs : s.testBit i) (hm : rank s i < m) :
+     lane m w (pext n m w s x) (rank s i) = lane n w x i := by
+-  rw [pext, lane_resize hm, ite_eq_left (Nat.lt_of_le_of_lt (rank_le ..) hi),
++  rw [pext, lane_resize hm, if_pos (Nat.lt_of_le_of_lt (rank_le ..) hi),
+     ← Compact.pos_final hi, Compact.gather_ok hi hs]
+ 
+ theorem lane_pdep {n m w s x i : Nat} (hi : i < n)
+     (hs : s.testBit i) (hm : rank s i < m) :
+     lane n w (pdep n m w s x) i = lane m w x (rank s i) := by
+   rw [pdep, Compact.deposit_ok hi hs, Compact.pos_final hi,
+-      lane_resize (Nat.lt_of_le_of_lt (rank_le ..) hi), ite_eq_left hm]
++      lane_resize (Nat.lt_of_le_of_lt (rank_le ..) hi), if_pos hm]
+ 
+ end OAI.Tactic.SIMD.Vertical
+--- a/OAI/Tactic/SIMD/Vertical/Rows.lean
++++ b/OAI/Tactic/SIMD/Vertical/Rows.lean
+@@ -46,22 +46,22 @@
+   · change (z ^^^ (z >>> h)).testBit j = _
+     rw [Nat.testBit_xor, Nat.testBit_shiftRight,
+       hz _ (by omega) (by omega), hz _ (by omega) (by omega),
+-      ite_eq_left (by omega)]
++      if_pos (by omega)]
+     split
+-    · rw [ite_eq_left (by omega)]
++    · rw [if_pos (by omega)]
+       cases b <;> rfl
+-    · rw [ite_eq_right (by omega)]
++    · rw [if_neg (by omega)]
+       cases b <;> rfl
+   · change (z ^^^ (z >>> h)).testBit j = _
+     rw [Nat.testBit_xor, Nat.testBit_shiftRight,
+       hz _ (by omega) (by omega), hz _ (by omega) (by omega)]
+-    rw [ite_eq_right (show ¬ (h+j < s+(h+h)) by omega)]
++    rw [if_neg (show ¬ (h+j < s+(h+h)) by omega)]
+     rw [← Nat.add_assoc]
+     split <;> cases b <;> rfl
+ 
+ private theorem Stripe.bit {z s len : Nat} {b : Bool} (hz : Stripe z s len b)
+     {j} (hj : s ≤ j) (hj' : j < s + len) : z.testBit j = b := by
+-  rw [hz j hj (by omega), ite_eq_left hj']
++  rw [hz j hj (by omega), if_pos hj']
+ 
+ private theorem stripe_mask (len : Nat) : Stripe (mask len) 0 len true := by
+   intro j _ _
+@@ -108,7 +108,7 @@
+       have hl' : l < one p := by omega
+       have hb : l*n+i < one p*n := (offset_lt_iff hi).2 hl'
+       rw [Nat.add_mul, ← Nat.add_assoc s, ih hr hl', testBit_choose,
+-        hr.bit (by omega) (by omega), ite_eq_left rfl, Nat.testBit_shiftLeft,
++        hr.bit (by omega) (by omega), if_pos rfl, Nat.testBit_shiftLeft,
+         decide_eq_true (by omega), Bool.true_and, Nat.add_mul]
+       congr 1
+       omega
+@@ -139,7 +139,7 @@
+       have hb : l*n+i < one p*n := (offset_lt_iff hi).2 hl'
+       have e : one p*d + (s + (one p+l)*n+i) = s+one p*m+l*n+i := by
+         rw [Nat.add_mul]; omega
+-      rw [e, hr.bit (by omega) (by omega), ite_eq_left rfl, Nat.testBit_shiftRight, e,
++      rw [e, hr.bit (by omega) (by omega), if_pos rfl, Nat.testBit_shiftRight, e,
+         Nat.add_mul, ← Nat.add_assoc s]
+       exact ih hr hl'
+ 
+--- a/OAI/Topology/DisjointGluing.lean
++++ b/OAI/Topology/DisjointGluing.lean
+@@ -32,11 +32,11 @@
+   classical exact if h : ∃ i, x ∈ M.zone i then M.move h.choose x else x
+ 
+ lemma off (h : ∀ i, x ∉ M.zone i) : M.glue x = x :=
+-  dite_eq_right (not_exists.mpr h)
++  dif_neg (not_exists.mpr h)
+ 
+ lemma onZone (h : x ∈ M.zone i) : M.glue x = M.move i x := by
+   have hex : ∃ i, x ∈ M.zone i := ⟨i,h⟩
+-  rw [glue, dite_eq_left hex, M.unique hex.choose_spec h]
++  rw [glue, dif_pos hex, M.unique hex.choose_spec h]
+ 
+ lemma onClosure (h : x ∈ closure (M.zone i)) : M.glue x = M.move i x := by
+   by_cases hex : ∃ j, x ∈ M.zone j
