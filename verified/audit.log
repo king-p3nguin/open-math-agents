@@ -1,0 +1,18 @@
+'H16Data.complete' depends on axioms: [propext]
+'H16Data.lastRow' depends on axioms: [propext]
+'OMA.solution' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HarshadSweep.frontier_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HarshadSweep.frontier_value' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HarshadSweep.path_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HarshadSweep.sharp' depends on axioms: [propext, Classical.choice, Quot.sound]
+HarshadSweep.sharp :
+  IsGreatest
+    {n |
+      0 < n ∧
+        ∃ a,
+          a 0 = 1 ∧
+            (∀ i < n,
+                2 ≤ OMA.S_harshad_quotient_sequences_from_one_terminate.digitSum 16 (a (i + 1)) ∧
+                  a (i + 1) = a i * OMA.S_harshad_quotient_sequences_from_one_terminate.digitSum 16 (a (i + 1))) ∧
+              ¬15 ∣ OMA.S_harshad_quotient_sequences_from_one_terminate.digitSum 16 (a n)}
+    927

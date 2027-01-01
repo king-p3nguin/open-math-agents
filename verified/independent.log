@@ -1,0 +1,23 @@
+depth 50 states 991 tests 49457 endpoints 12 time 0.058
+depth 100 states 1798 tests 162288 endpoints 41 time 0.221
+depth 150 states 2618 tests 355270 endpoints 4 time 0.58
+depth 200 states 4113 tests 961331 endpoints 67 time 2.138
+depth 250 states 9679 tests 3850932 endpoints 79 time 10.589
+depth 300 states 13012 tests 6022034 endpoints 122 time 18.282
+depth 350 states 16374 tests 8670783 endpoints 46 time 29.633
+depth 400 states 22821 tests 14852332 endpoints 147 time 60.369
+depth 450 states 33725 tests 26884149 endpoints 308 time 126.097
+depth 500 states 50230 tests 47489204 endpoints 311 time 250.252
+depth 550 states 65793 tests 69257211 endpoints 254 time 391.475
+depth 600 states 74876 tests 83276757 endpoints 103 time 492.342
+depth 650 states 78761 tests 89909905 endpoints 99 time 544.239
+depth 700 states 85952 tests 103364925 endpoints 143 time 657.651
+depth 750 states 93351 tests 118336628 endpoints 117 time 794.29
+depth 800 states 101887 tests 137008732 endpoints 130 time 977.633
+depth 850 states 107670 tests 150552421 endpoints 46 time 1122.763
+depth 900 states 109173 tests 154316790 endpoints 30 time 1164.809
+depth 924 states 109755 tests 155850687 endpoints 6 time 1182.689
+depth 925 states 109761 tests 155866806 endpoints 2 time 1182.879
+depth 926 states 109763 tests 155872184 endpoints 1 time 1182.944
+depth 927 states 109764 tests 155874877 endpoints 0 time 1182.977
+All labeled edges and both final levels match.
