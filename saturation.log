@@ -1,0 +1,2 @@
+'SevenPair.uniform' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SevenPair.saturation' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,10 @@
+m 13 blocks 374 positive pivots 2186 variables 855 constant <= -99999999957 error <= 27012912
+m 14 blocks 374 positive pivots 2186 variables 855 constant <= -99999999984 error <= 27831932
+m 15 blocks 374 positive pivots 2186 variables 855 constant <= -100000000038 error <= 29635639
+m 16 blocks 374 positive pivots 2186 variables 855 constant <= -100000000037 error <= 30113627
+m 17 blocks 374 positive pivots 2186 variables 855 constant <= -100000000010 error <= 28349436
+m 18 blocks 374 positive pivots 2186 variables 855 constant <= -99999999975 error <= 28849896
+m 19 blocks 374 positive pivots 2186 variables 855 constant <= -100000000046 error <= 108814657
+m 20- blocks 275 positive pivots 1204 variables 214 constant <= -100000000012 error <= 37620397
+m 20+ blocks 275 positive pivots 1204 variables 214 constant <= -99999999973 error <= 12148199
+PASS. m must be 20 and 7/2 < Tr(B_4^2) < 9/2.

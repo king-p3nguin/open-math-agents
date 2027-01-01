@@ -1,0 +1,2 @@
+m triplet only, d=21 blocks 108 positive pivots 606 variables 219 constant <= -99999999972 error <= 23531318
+PASS. A pure code supported in a triplet has dimension at most 20.

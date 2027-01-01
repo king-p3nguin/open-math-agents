@@ -1,0 +1,5 @@
+Site 0 has rank 24 and zero compression for all 21 Pauli errors. Cost 192
+Site 1 has rank 24 and zero compression for all 21 Pauli errors. Cost 192
+Site 2 has rank 24 and zero compression for all 21 Pauli errors. Cost 192
+Site 3 has rank 24 and zero compression for all 21 Pauli errors. Cost 192
+Site 4 has rank 24 and zero compression for all 21 Pauli errors. Cost 192

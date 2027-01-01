@@ -1,0 +1,4 @@
+(6, 7, 12) 8604 coefficients 2398 equations 2106 Grams 12093 squares
+constant and absolute sums at degrees 1,2,3: -174444279727844484703 61325764249975982271 315338436484490557437 388307330483205265453
+eight times the upper bound: -131266977370665568213
+PASS. Profile (6,7,12) is excluded.

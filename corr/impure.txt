@@ -1,0 +1,3 @@
+m triplet d=22, auxiliary rank 0 blocks 108 positive pivots 628 variables 246 constant <= -9999999999999519 error <= 5345563765
+m triplet d=21, auxiliary rank 4 blocks 144 positive pivots 938 variables 441 constant <= -9999999999982463 error <= 80434353871
+PASS. Any Bell outcome on a rank-25 code has rank at least five.

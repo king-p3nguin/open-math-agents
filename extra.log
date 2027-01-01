@@ -1,0 +1,4 @@
+'SevenPair.extra_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SevenPair.some_correlation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SevenPair.axis_correlation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SevenPair.pauli_correlation' depends on axioms: [propext, Classical.choice, Quot.sound]

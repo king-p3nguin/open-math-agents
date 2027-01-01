@@ -1,0 +1,3 @@
+Positive control passes for K=24, all 21 errors.
+LC/permutation representatives 59, hyperplanes tested 1124, after isomorphism 50, search nodes 6678336
+No 25-clique in any tested graph.

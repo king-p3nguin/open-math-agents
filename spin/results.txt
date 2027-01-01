@@ -1,0 +1,3 @@
+variables 49 rank 42 free 7
+shell identities OK
+7 - t = five positive multiples of squares, exact residual zero

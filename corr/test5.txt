@@ -1,0 +1,2 @@
+m Bell rank 5 blocks 344 positive pivots 3751 variables 2825 constant <= -2500000000002074 error <= 3193867359
+PASS. No Bell outcome has rank five on a pure rank-25 code.

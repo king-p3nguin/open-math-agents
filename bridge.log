@@ -1,0 +1,5 @@
+Fri Jan  1 03:18:48 UTC 2027
+'SevenBounds.equiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SevenBounds.bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SevenBounds.dichotomy' depends on axioms: [propext, Classical.choice, Quot.sound]
+Fri Jan  1 03:18:52 UTC 2027
